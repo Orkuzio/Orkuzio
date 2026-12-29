@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     app_version: str = ""
     install_kind: str = ""
     # Da dove arrivano gli aggiornamenti: le Releases del repository pubblico.
-    update_repo: str = "emanueledemarchis/Orkuzio"
+    update_repo: str = "Orkuzio/Orkuzio"
     update_api: str = "https://api.github.com"
     # Indirizzo della UI, per i link che il server MCP restituisce (tavolo, traccia).
     ui_url: str = "http://127.0.0.1:3010"

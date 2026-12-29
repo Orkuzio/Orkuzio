@@ -28,7 +28,7 @@ win:
 # Da qui l'app installata prende gli aggiornamenti; a pubblicarli è .github/workflows/release.yml.
 publish:
   provider: github
-  owner: emanueledemarchis
+  owner: Orkuzio
   repo: Orkuzio
 nsis:
   # Senza spazi: GitHub li cambierebbe e il nome non corrisponderebbe più a latest.yml.

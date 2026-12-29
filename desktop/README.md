@@ -38,7 +38,7 @@ it.
 
 ## Updates
 
-The app looks for new versions among the [ORKUZIO releases](https://github.com/emanueledemarchis/Orkuzio/releases) and offers
+The app looks for new versions among the [ORKUZIO releases](https://github.com/Orkuzio/Orkuzio/releases) and offers
 them. With one click it downloads the file, checks its fingerprint, stops the services, installs and reopens. On the first start
 of each new version, before changing the database, it saves a copy in `backups/` in the data folder (the last three are kept).
 

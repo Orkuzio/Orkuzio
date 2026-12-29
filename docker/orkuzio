@@ -26,7 +26,7 @@ case "${1:-}" in
   update | aggiorna)
     # Le versioni pubblicate: l'ultima si scarica in una cartella temporanea e si installa sopra,
     # con le scelte di prima. install.sh salva una copia del database prima di cambiare qualcosa.
-    api="${ORKUZIO_UPDATE_API:-https://api.github.com}" repo="${ORKUZIO_UPDATE_REPO:-emanueledemarchis/Orkuzio}"
+    api="${ORKUZIO_UPDATE_API:-https://api.github.com}" repo="${ORKUZIO_UPDATE_REPO:-Orkuzio/Orkuzio}"
     source="${ORKUZIO_UPDATE_SOURCE:-https://github.com}"
     now="$(value ORKUZIO_RELEASE)"
     answer="$(curl -sSL -m 20 -w '\n%{http_code}' "$api/repos/$repo/releases/latest")" \

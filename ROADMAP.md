@@ -4,7 +4,7 @@ Where ORKUZIO is going. These are intentions, not promises: there are no dates, 
 already done is in the [changelog](CHANGELOG.md).
 
 To suggest something or say what matters to you, use
-[Discussions](https://github.com/emanueledemarchis/Orkuzio/discussions).
+[Discussions](https://github.com/Orkuzio/Orkuzio/discussions).
 
 ## Next: easier to install and look after
 

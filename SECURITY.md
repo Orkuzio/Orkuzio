@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 **Please do not open a public issue.** Use the
-[private report form](https://github.com/emanueledemarchis/Orkuzio/security/advisories/new) on GitHub, or write to
+[private report form](https://github.com/Orkuzio/Orkuzio/security/advisories/new) on GitHub, or write to
 [info@orkuzio.com](mailto:info@orkuzio.com). Only the maintainer reads them.
 
 Include, if you can:
@@ -20,7 +20,7 @@ public.
 
 ## Supported versions
 
-Only the [latest version](https://github.com/emanueledemarchis/Orkuzio/releases/latest) receives security fixes. ORKUZIO tells you when a new
+Only the [latest version](https://github.com/Orkuzio/Orkuzio/releases/latest) receives security fixes. ORKUZIO tells you when a new
 one is out, and you can update with one click or with `orkuzio update`.
 
 ## What is particularly interesting

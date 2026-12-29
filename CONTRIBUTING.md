@@ -7,8 +7,8 @@ review and accept.
 
 | You want to | Go to |
 |---|---|
-| Ask a question or share an idea | [Discussions](https://github.com/emanueledemarchis/Orkuzio/discussions) |
-| Report something that does not work | [New issue](https://github.com/emanueledemarchis/Orkuzio/issues/new/choose) |
+| Ask a question or share an idea | [Discussions](https://github.com/Orkuzio/Orkuzio/discussions) |
+| Report something that does not work | [New issue](https://github.com/Orkuzio/Orkuzio/issues/new/choose) |
 | Report a security problem | In private: see [SECURITY.md](SECURITY.md) |
 | See what is planned | [ROADMAP.md](ROADMAP.md) |
 
@@ -20,7 +20,7 @@ You can write in English or Italian. Everyone is expected to follow the [code of
 - **New features or larger changes:** open an issue or a discussion first, so you do not spend time on something that does not
   fit.
 - Issues labelled
-  [good first issue](https://github.com/emanueledemarchis/Orkuzio/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)
+  [good first issue](https://github.com/Orkuzio/Orkuzio/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)
   are a good place to begin.
 
 ## Setting up

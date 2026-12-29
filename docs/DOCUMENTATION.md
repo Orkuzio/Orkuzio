@@ -872,7 +872,7 @@ The `compose.yaml` in the root is something else: only the databases, for workin
 
 ### Updates
 
-All installations look in the same place: the *Releases* of the public repository `emanueledemarchis/Orkuzio`. `services/updates.py` asks for
+All installations look in the same place: the *Releases* of the public repository `Orkuzio/Orkuzio`. `services/updates.py` asks for
 the latest version at most every 12 hours (15 minutes after an error) without sending any user data; it can be turned off in Settings →
 Updates. A notice at the top of the pages offers it, and nothing is installed without a click.
 

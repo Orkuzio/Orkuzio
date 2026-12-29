@@ -23,7 +23,7 @@ env:
 jobs:
   prepara:
     # Solo nel repository pubblico, quello da cui le app si aggiornano.
-    if: github.repository == 'emanueledemarchis/Orkuzio'
+    if: github.repository == 'Orkuzio/Orkuzio'
     runs-on: ubuntu-latest
     permissions:
       contents: write

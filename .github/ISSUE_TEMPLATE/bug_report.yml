@@ -7,7 +7,7 @@ body:
       value: |
         Thank you for reporting it. You can write in English or Italian.
 
-        **Security problem?** Do not write it here: use the [private form](https://github.com/emanueledemarchis/Orkuzio/security/advisories/new).
+        **Security problem?** Do not write it here: use the [private form](https://github.com/Orkuzio/Orkuzio/security/advisories/new).
   - type: textarea
     id: what
     attributes:

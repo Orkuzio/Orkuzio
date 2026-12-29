@@ -30,7 +30,7 @@ local models. An NVIDIA GPU makes them much faster.
 ### Linux and WSL2, with Docker
 
 ```bash
-git clone https://github.com/emanueledemarchis/Orkuzio.git orkuzio
+git clone https://github.com/Orkuzio/Orkuzio.git orkuzio
 cd orkuzio
 ./install.sh
 ```
@@ -53,7 +53,7 @@ Manage it with the `orkuzio` command:
 ### Desktop app for Windows and Linux
 
 Download the `.exe` installer or the `.AppImage` from the
-[releases page](https://github.com/emanueledemarchis/Orkuzio/releases). The app starts the services for
+[releases page](https://github.com/Orkuzio/Orkuzio/releases). The app starts the services for
 you and tells you if something is missing: besides Docker it needs
 [uv](https://docs.astral.sh/uv/) and git. The packages are not signed yet, so Windows may show a warning.
 Details in [desktop/README.md](desktop/README.md).
@@ -107,8 +107,8 @@ services with `aiorch-`.
 
 ## Community
 
-- **Questions and ideas:** [Discussions](https://github.com/emanueledemarchis/Orkuzio/discussions).
-- **Something does not work:** [open an issue](https://github.com/emanueledemarchis/Orkuzio/issues/new/choose).
+- **Questions and ideas:** [Discussions](https://github.com/Orkuzio/Orkuzio/discussions).
+- **Something does not work:** [open an issue](https://github.com/Orkuzio/Orkuzio/issues/new/choose).
 - **Security problems:** in private, as explained in [SECURITY.md](SECURITY.md).
 - **Anything else:** [info@orkuzio.com](mailto:info@orkuzio.com).
 - **Want to help?** Start from [CONTRIBUTING.md](CONTRIBUTING.md). Everyone follows the [code of conduct](CODE_OF_CONDUCT.md).

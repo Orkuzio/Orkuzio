@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Questions and ideas
-    url: https://github.com/emanueledemarchis/Orkuzio/discussions
+    url: https://github.com/Orkuzio/Orkuzio/discussions
     about: Ask for help, share how you use ORKUZIO, talk about an idea.
   - name: Security problem
-    url: https://github.com/emanueledemarchis/Orkuzio/security/advisories/new
+    url: https://github.com/Orkuzio/Orkuzio/security/advisories/new
     about: Report it in private, not in a public issue.
