@@ -10,7 +10,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "i18n": "node scripts/i18n.mjs",
-    "check": "tsc --noEmit && eslint && npm run i18n",
+    "check": "next typegen && tsc --noEmit && eslint && npm run i18n",
     "e2e": "playwright test"
   },
   "dependencies": {

@@ -206,9 +206,10 @@ test("modalità Base: funzioni di tutti i giorni e arresto a portata di mano; Es
   await expect(sections.getByRole("link", { name: "Traccia" })).toBeVisible();
 });
 
-test("modalità Auto in Base: cloud con conferma; da solo parte solo con un tetto di spesa (senza salvare)", async ({ page }) => {
+test("modalità Auto in Base: cloud con conferma; da solo parte solo con un tetto di spesa (senza salvare)", async ({ page, request }) => {
+  const { models } = (await (await request.get("/api/models")).json()) as { models: unknown[] };
   await page.goto("/settings/auto");
-  await expect(page.getByText("Attiva", { exact: true })).toBeVisible();
+  await expect(models.length ? page.getByText("Attiva", { exact: true }) : page.getByText(/^Nessun modello disponibile/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Ottimizza automaticamente" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Predefinita" })).toHaveCount(0); // la scala è in Esperto
   await expect(page.getByRole("radio", { name: "Con conferma" })).toBeChecked();
