@@ -1,0 +1,98 @@
+name: Release
+
+# Pubblica una versione: tutte le installazioni la trovano da qui (backend/app/services/updates.py,
+# desktop/src/updater.js, comando «orkuzio update»). Parte solo da un'etichetta, per esempio:
+#   git tag v0.4.0 && git push origin v0.4.0
+# L'etichetta deve essere uguale alla versione in desktop/package.json e avere le sue novità in
+# CHANGELOG.md. Si vede solo alla fine, con tutti i file: mai un aggiornamento a metà.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.ref_name }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  prepara:
+    # Solo nel repository pubblico, quello da cui le app si aggiornano.
+    if: github.repository == 'emanueledemarchis/Orkuzio'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          version="$(node -p 'require("./desktop/package.json").version')"
+          [ "v$version" = "$TAG" ] || { echo "Etichetta $TAG, ma desktop/package.json dice $version"; exit 1; }
+          node desktop/scripts/notes.js "$version" > "$RUNNER_TEMP/notes.md"
+          # Una bozza rimasta da un tentativo fallito si rifà; una versione già pubblicata non si tocca.
+          if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)"; then
+            [ "$draft" = true ] || { echo "$TAG è già pubblicata"; exit 1; }
+            gh release delete "$TAG" --yes
+          fi
+          gh release create "$TAG" --draft --verify-tag --title "ORKUZIO $version" --notes-file "$RUNNER_TEMP/notes.md"
+
+  build:
+    needs: prepara
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: "dist:win"
+            files: "desktop/dist/*.exe desktop/dist/*.blockmap desktop/dist/latest.yml"
+          - os: ubuntu-latest
+            target: "dist:linux"
+            files: "desktop/dist/*.AppImage desktop/dist/latest-linux.yml"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Senza cache: una versione da distribuire si compila da zero.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+        working-directory: desktop
+      - run: npm test
+        working-directory: desktop
+      - run: npm run ${{ matrix.target }} -- --publish never
+        working-directory: desktop
+      - name: Carica i file nella bozza
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=(${{ matrix.files }})
+          for file in "${files[@]}"; do [ -f "$file" ] || { echo "Manca $file"; exit 1; }; done
+          gh release upload "$TAG" "${files[@]}"
+
+  pubblica:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: gh release edit "$TAG" --draft=false --latest

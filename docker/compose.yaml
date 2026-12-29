@@ -1,0 +1,75 @@
+# ORKUZIO completo in Docker. Si usa con install.sh, che scrive il file .env e sceglie i pezzi:
+#   compose.linux.yaml    Docker su Linux: rete del computer (Ollama su localhost funziona)
+#   compose.desktop.yaml  Docker Desktop, anche con WSL2: rete separata, pubblicata in locale
+#   compose.sandbox.yaml  prova dei comandi in container (usa il Docker del computer)
+#   compose.gpu.yaml      il backend legge la scheda NVIDIA (monitor, modelli consigliati)
+# Il compose.yaml nella radice del repository è un'altra cosa: solo i database, per lo sviluppo.
+name: orkuzio
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aiorch
+      POSTGRES_PASSWORD: ${ORKUZIO_DB_PASSWORD:?}
+      POSTGRES_DB: aiorch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aiorch -d aiorch"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.2
+    restart: unless-stopped
+    volumes:
+      - qdrantdata:/qdrant/storage
+
+  backend:
+    image: orkuzio/backend:${ORKUZIO_VERSION:-local}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres: { condition: service_healthy }
+      qdrant: { condition: service_started }
+    # Come l'utente che installa: i file dei progetti restano suoi.
+    user: "${ORKUZIO_UID:?}:${ORKUZIO_GID:?}"
+    environment:
+      HOME: ${ORKUZIO_DATA:?}/home
+      AIORCH_DATA_DIR: ${ORKUZIO_DATA}
+      AIORCH_APP_VERSION: ${ORKUZIO_RELEASE:-}
+      AIORCH_INSTALL_KIND: docker
+      AIORCH_WORKSPACE_ROOTS: '["${ORKUZIO_PROJECTS:?}"]'
+      AIORCH_UI_URL: http://127.0.0.1:${ORKUZIO_UI_PORT:-3010}
+      AIORCH_CORS_ORIGINS: '["http://localhost:${ORKUZIO_UI_PORT:-3010}","http://127.0.0.1:${ORKUZIO_UI_PORT:-3010}"]'
+    # Stesso percorso dentro e fuori: la sandbox chiede al Docker del computer di montare queste
+    # cartelle, e i percorsi dei progetti sono quelli che l'utente conosce.
+    volumes:
+      - ${ORKUZIO_DATA}:${ORKUZIO_DATA}
+      - ${ORKUZIO_PROJECTS}:${ORKUZIO_PROJECTS}
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import os,urllib.request as u; u.urlopen('http://127.0.0.1:%s/health/live' % os.environ.get('API_PORT','8010'), timeout=3)\""]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+    stop_grace_period: 30s
+
+  frontend:
+    image: orkuzio/frontend:${ORKUZIO_VERSION:-local}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      # Anche un 403 (rete chiusa senza password) dice che il server risponde.
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:'+(process.env.PORT||3010)+'/').then(()=>process.exit(0),()=>process.exit(1))\""]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+volumes:
+  pgdata:
+  qdrantdata:

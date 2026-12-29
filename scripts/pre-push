@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Hook di pre-push (facoltativo): se il push tocca ricerca, memoria, prompt o router, rilancia le
+# valutazioni e blocca il push quando scendono sotto le soglie di evals/thresholds.json o
+# peggiorano rispetto all'ultima esecuzione superata.
+#   Installazione: make install-hooks      Per saltarlo una volta: git push --no-verify
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+SENSITIVE='^(backend/app/(indexer|memory|agents|services/chat|services/team|evals)/|evals/)'
+
+changed=""
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
+  range="$local_sha"
+  [ "$remote_sha" != "0000000000000000000000000000000000000000" ] && range="$remote_sha..$local_sha"
+  changed+="$(git diff --name-only "$range" 2>/dev/null || true)"$'\n'
+done
+
+if ! grep -Eq "$SENSITIVE" <<< "$changed"; then
+  exit 0
+fi
+if ! curl -fsS -o /dev/null http://127.0.0.1:6333/readyz 2>/dev/null; then
+  echo "pre-push: Qdrant non raggiungibile, valutazioni saltate." >&2
+  exit 0
+fi
+echo "pre-push: il push tocca ricerca/memoria/router, rilancio le valutazioni…"
+cd "$ROOT/backend"
+if ! .venv/bin/python -m app.evals ../evals/cases.json --answers; then
+  echo "pre-push: valutazioni non superate, push bloccato (git push --no-verify per forzarlo)." >&2
+  exit 1
+fi

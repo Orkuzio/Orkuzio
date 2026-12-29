@@ -1,0 +1,67 @@
+name: Something does not work
+description: Report a bug in ORKUZIO
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting it. You can write in English or Italian.
+
+        **Security problem?** Do not write it here: use the [private form](https://github.com/emanueledemarchis/Orkuzio/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what you expected instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce it
+      placeholder: |
+        1. Open…
+        2. Click…
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ORKUZIO version
+      description: You find it in Settings → Updates.
+      placeholder: 0.4.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How it is installed
+      options:
+        - Docker (install.sh)
+        - Desktop app
+        - From the code
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Operating system, and GPU if it matters.
+      placeholder: Ubuntu 24.04, RTX 4060 8 GB
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: If the problem is about an answer or an agent.
+      placeholder: Auto, qwen3:8b
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Docker: `orkuzio logs`. Desktop app: the `logs` folder in `~/.config/ORKUZIO` or `%APPDATA%\ORKUZIO`. From the code: `make services-logs`.
+        **Remove keys, tokens and personal data first: this page is public.**
+      render: text

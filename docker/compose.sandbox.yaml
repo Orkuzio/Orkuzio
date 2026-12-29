@@ -1,0 +1,8 @@
+# Sandbox: i comandi degli agenti girano in container separati, creati con il Docker del computer.
+# Chi controlla quel socket controlla il computer (come ogni utente del gruppo docker): lo ha solo
+# il backend, mai i container della sandbox.
+services:
+  backend:
+    group_add: ["${ORKUZIO_DOCKER_GID:?}"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

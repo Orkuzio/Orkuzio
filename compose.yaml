@@ -1,0 +1,31 @@
+name: aiorch
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aiorch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aiorch-dev}
+      POSTGRES_DB: ${POSTGRES_DB:-aiorch}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5452}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aiorch -d aiorch"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrantdata:/qdrant/storage
+
+volumes:
+  pgdata:
+  qdrantdata:

@@ -1,0 +1,33 @@
+name: Suggest an improvement
+description: Propose a feature or a change
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have a look at the [roadmap](https://github.com/emanueledemarchis/Orkuzio/blob/main/ROADMAP.md) first. For an idea still to be shaped,
+        [Discussions](https://github.com/emanueledemarchis/Orkuzio/discussions) is a better place. You can write in English or Italian.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The problem or need, before the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How you manage today
+      description: Other ways you have tried, if any.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - label: Yes, I could open a pull request

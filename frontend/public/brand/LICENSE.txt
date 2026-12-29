@@ -1,0 +1,3 @@
+ORKUZIO logo, icons and mascot.
+Copyright 2026 Emanuele De Marchis. All rights reserved.
+Not covered by the Apache License 2.0. Allowed uses: TRADEMARKS.md, in the root of the repository.

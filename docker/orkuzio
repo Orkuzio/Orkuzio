@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Gestisce ORKUZIO installato con install.sh (che riempie DIR). Comandi in inglese, con i nomi
+# italiani come alias; i messaggi seguono la lingua del computer.
+set -euo pipefail
+DIR=''
+
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in it*) IT=1 ;; *) IT="" ;; esac
+t() { if [ -n "$IT" ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; } # italiano, inglese
+
+[ -f "$DIR/.env" ] || { echo "$(t "ORKUZIO non è installato in «$DIR»." "ORKUZIO is not installed in “$DIR”.")" >&2; exit 1; }
+cd "$DIR"
+value() { sed -n "s/^$1='\(.*\)'\$/\1/p" .env | tail -1; }
+url="http://localhost:$(value ORKUZIO_UI_PORT)"
+
+case "${1:-}" in
+  open | apri)
+    if command -v wslview > /dev/null; then wslview "$url"
+    elif grep -qi microsoft /proc/version && command -v explorer.exe > /dev/null; then explorer.exe "$url" || true
+    elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open > /dev/null; then
+      xdg-open "$url" > /dev/null 2>&1 &
+    else echo "$(t "Apri $url nel browser" "Open $url in your browser")"; fi ;;
+  start | avvia) docker compose up -d --wait && echo "$(t "Pronto" "Ready"): $url" ;;
+  stop | ferma) docker compose stop ;;
+  status | stato) docker compose ps --format 'table {{.Service}}\t{{.Status}}'; echo "$url" ;;
+  logs | log) docker compose logs -f --tail 100 backend frontend ;;
+  update | aggiorna)
+    # Le versioni pubblicate: l'ultima si scarica in una cartella temporanea e si installa sopra,
+    # con le scelte di prima. install.sh salva una copia del database prima di cambiare qualcosa.
+    api="${ORKUZIO_UPDATE_API:-https://api.github.com}" repo="${ORKUZIO_UPDATE_REPO:-emanueledemarchis/Orkuzio}"
+    source="${ORKUZIO_UPDATE_SOURCE:-https://github.com}"
+    now="$(value ORKUZIO_RELEASE)"
+    answer="$(curl -sSL -m 20 -w '\n%{http_code}' "$api/repos/$repo/releases/latest")" \
+      || { t "GitHub non risponde: riprova più tardi." "GitHub is not responding: try again later." >&2; echo >&2; exit 1; }
+    case "${answer##*$'\n'}" in
+      200) ;;
+      404) echo "$(t "Non ci sono ancora versioni pubblicate." "No versions have been published yet.")"; exit 0 ;;
+      *) echo "$(t "GitHub non risponde: riprova più tardi." "GitHub is not responding: try again later.")" >&2; exit 1 ;;
+    esac
+    tag="$(printf '%s' "$answer" | grep -o '"tag_name": *"v[0-9][0-9.]*"' | head -1 | sed 's/.*"\(v[0-9.]*\)"/\1/' || true)"
+    [ -n "$tag" ] || { echo "$(t "Non riconosco l'ultima versione." "Cannot recognise the latest version.")" >&2; exit 1; }
+    new="${tag#v}"
+    if [ "$new" = "$now" ] || [ "$(printf '%s\n%s\n' "$new" "${now:-0}" | sort -V | tail -1)" != "$new" ]; then
+      echo "$(t "Hai già l'ultima versione" "You already have the latest version") ($now)."; exit 0
+    fi
+    if [ "${2:-}" != --force ]; then
+      jobs="$(docker compose exec -T postgres psql -U aiorch -d aiorch -Atc \
+        "select count(*) from team_runs where status in ('running','pending')" 2> /dev/null || echo 0)"
+      [ "${jobs:-0}" = 0 ] || { echo "$(t "C'è un lavoro al tavolo in corso: aspetta che finisca, o usa «orkuzio update --force»." \
+        "A work table is still running: wait for it to finish, or use “orkuzio update --force”.")" >&2; exit 1; }
+    fi
+    echo "$(t "Aggiorno" "Updating"): ${now:-?} → $new"
+    tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+    curl -fsSL "$source/$repo/archive/refs/tags/$tag.tar.gz" | tar -xz --strip-components=1 -C "$tmp"
+    "$tmp/install.sh" --yes --no-open --dir "$DIR" ;;
+  dictation | dettatura)
+    echo "$(t "Scarico il modello per dettare a voce (circa 460 MB)…" "Downloading the voice dictation model (about 460 MB)…")"
+    docker compose exec -T backend python -m app.services.transcription && echo "$(t "Fatto." "Done.")" ;;
+  uninstall | disinstalla)
+    read -r -p "$(t "Tolgo ORKUZIO. I dati restano in $DIR e nei volumi Docker. Continuo? (s/n)" \
+      "This removes ORKUZIO. Your data stays in $DIR and in the Docker volumes. Continue? (y/n)") " answer
+    case "$answer" in [sSyY]*) ;; *) exit 1 ;; esac
+    version="$(value ORKUZIO_VERSION)"
+    docker compose down
+    docker rmi "orkuzio/backend:$version" "orkuzio/frontend:$version" > /dev/null 2>&1 || true
+    rm -f "$HOME/.local/share/applications/orkuzio.desktop" "$HOME/.local/share/icons/orkuzio.png" "$HOME/.local/bin/orkuzio"
+    echo "$(t "Tolto. Per reinstallarlo con gli stessi dati: ./install.sh" "Removed. To install it again with the same data: ./install.sh")"
+    echo "$(t "Per cancellare anche i dati, senza ritorno:" "To delete your data too, with no way back:")"
+    printf '  docker volume rm %s_pgdata %s_qdrantdata && rm -rf %q\n' "$(value COMPOSE_PROJECT_NAME)" "$(value COMPOSE_PROJECT_NAME)" "$DIR" ;;
+  *)
+    echo "$(t "Uso" "Usage"): orkuzio open | start | stop | status | logs | update | dictation | uninstall"
+    [ -z "${1:-}" ] || exit 1 ;;
+esac

@@ -1,0 +1,19 @@
+{
+  "name": "energy-demo",
+  "private": true,
+  "description": "Progetto finto per provare l'agente: modulo Budget con un bug voluto nel calcolo dell'IVA",
+  "scripts": {
+    "start": "ng serve",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@angular/core": "^19.0.0",
+    "rxjs": "^7.8.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.6.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.0",
+    "@types/jest": "^29.5.0"
+  }
+}

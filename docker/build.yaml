@@ -1,0 +1,6 @@
+# Compila le immagini dai sorgenti: lo usa install.sh dalla cartella del repository.
+services:
+  backend:
+    build: { context: .., dockerfile: docker/backend.Dockerfile }
+  frontend:
+    build: { context: .., dockerfile: docker/frontend.Dockerfile }

@@ -1,0 +1,22 @@
+# Per le immagini di docker/: entra solo ciò che è elencato, quindi niente .env, dati o backup.
+*
+!LICENSE
+!NOTICE
+!TRADEMARKS.md
+!THIRD_PARTY.md
+!skills
+!evals
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/.python-version
+!backend/alembic.ini
+!backend/migrations
+!backend/app
+!frontend
+frontend/node_modules
+frontend/.next*
+frontend/e2e
+frontend/test-results
+frontend/playwright-report
+**/__pycache__
+**/.env*

@@ -1,0 +1,69 @@
+[project]
+name = "aiorch-backend"
+version = "0.1.0"
+description = "ORKUZIO — backend FastAPI"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "cryptography>=50.0.2",
+    "fastapi>=0.165.0",
+    "faster-whisper>=1.1",
+    "httpx>=0.29.0",
+    "mcp>=2.3.0",
+    "nvidia-ml-py>=13.615.71",
+    "psutil>=7.2.2",
+    "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
+    "pypdf>=7.2.0",
+    "python-multipart>=0.0.34",
+    "qdrant-client>=1.20.0",
+    "sqlalchemy[asyncio]>=2.1.9",
+    "tree-sitter-language-pack>=1.28.0",
+    "uvicorn[standard]>=0.54.0",
+    "watchfiles>=1.3.0",
+]
+
+[dependency-groups]
+dev = [
+    "aiosqlite>=0.22.1",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"migrations/versions/*" = ["E501"]
+# Nei test i file temporanei si leggono in modo sincrono, è voluto.
+"tests/*" = ["ASYNC240"]
+# La tabella dei casi del benchmark è più leggibile su righe lunghe.
+"scripts/bench_tools.py" = ["E501"]
+# Righe JSON di esempio dello stream di Claude Code.
+"tests/test_cli_agent.py" = ["E501"]
+
+[tool.pyright]
+include = ["app", "tests", "scripts"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = ["postgres: richiede un Postgres vero (make test-postgres)"]
+# Nei test Qdrant gira in memoria, dove gli indici dei payload non servono.
+filterwarnings = ["ignore:Payload indexes have no effect in the local Qdrant"]

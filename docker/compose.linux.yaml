@@ -1,0 +1,19 @@
+# Docker su Linux: backend e interfaccia nella rete del computer. Raggiungono Ollama e ComfyUI su
+# localhost, e server.mjs vede l'indirizzo vero di chi si collega.
+services:
+  postgres:
+    ports: ["127.0.0.1:${ORKUZIO_PG_PORT:-5472}:5432"]
+  qdrant:
+    ports: ["127.0.0.1:${ORKUZIO_QDRANT_PORT:-6353}:6333"]
+  backend:
+    network_mode: host
+    environment:
+      API_HOST: 127.0.0.1
+      API_PORT: ${ORKUZIO_API_PORT:-8010}
+      AIORCH_DATABASE_URL: postgresql+asyncpg://aiorch:${ORKUZIO_DB_PASSWORD}@127.0.0.1:${ORKUZIO_PG_PORT:-5472}/aiorch
+      AIORCH_QDRANT_URL: http://127.0.0.1:${ORKUZIO_QDRANT_PORT:-6353}
+  frontend:
+    network_mode: host
+    environment:
+      PORT: ${ORKUZIO_UI_PORT:-3010}
+      BACKEND_URL: http://127.0.0.1:${ORKUZIO_API_PORT:-8010}

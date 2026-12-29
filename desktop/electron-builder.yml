@@ -1,0 +1,37 @@
+appId: it.aiorch.desktop
+productName: ORKUZIO
+directories:
+  output: dist
+files:
+  - src/**/*
+  - package.json
+extraResources:
+  - from: stage
+    to: app-stage
+    # Le due cartelle hanno la loro voce qui sotto: copiate due volte insieme, su Windows la
+    # compilazione fallisce (EBUSY).
+    filter:
+      - "**/*"
+      - "!frontend/node_modules{,/**}"
+      - "!frontend/.next-desktop{,/**}"
+  # electron-builder salta node_modules e le cartelle nascoste se non le si nomina.
+  - from: stage/frontend/.next-desktop
+    to: app-stage/frontend/.next-desktop
+  - from: stage/frontend/node_modules
+    to: app-stage/frontend/node_modules
+linux:
+  target: AppImage
+  category: Development
+  syncDesktopName: true
+win:
+  target: nsis
+# Da qui l'app installata prende gli aggiornamenti; a pubblicarli è .github/workflows/release.yml.
+publish:
+  provider: github
+  owner: emanueledemarchis
+  repo: Orkuzio
+nsis:
+  # Senza spazi: GitHub li cambierebbe e il nome non corrisponderebbe più a latest.yml.
+  artifactName: ORKUZIO-Setup-${version}.${ext}
+  oneClick: false
+  allowToChangeInstallationDirectory: true

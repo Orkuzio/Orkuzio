@@ -1,0 +1,76 @@
+[
+  {
+    "workspace": "energy-demo",
+    "question": "Dove si calcola il totale con IVA del budget?",
+    "expect_files": [
+      "src/app/budget/budget.service.ts"
+    ],
+    "expect_answer": [
+      "budget.service.ts"
+    ]
+  },
+  {
+    "workspace": "energy-demo",
+    "question": "Dove si arrotondano i centesimi?",
+    "expect_files": [
+      "src/app/shared/money.ts"
+    ],
+    "expect_answer": [
+      "money.ts"
+    ]
+  },
+  {
+    "workspace": "energy-demo",
+    "question": "Dove si leggono i consumi del contatore di energia?",
+    "expect_files": [
+      "src/app/energy/meter.service.ts"
+    ]
+  },
+  {
+    "workspace": "energy-demo",
+    "question": "Come si stima il costo dell'energia consumata a una certa tariffa?",
+    "expect_files": [
+      "src/app/energy/meter.service.ts"
+    ],
+    "expect_answer": [
+      "estimatedCostCents"
+    ]
+  },
+  {
+    "workspace": "energy-demo",
+    "question": "Dove si formatta un importo in euro all'italiana?",
+    "expect_files": [
+      "src/app/shared/money.ts"
+    ],
+    "expect_answer": [
+      "formatEuro"
+    ]
+  },
+  {
+    "workspace": "energy-demo",
+    "question": "Quali categorie può avere una riga del budget?",
+    "expect_files": [
+      "src/app/budget/budget.model.ts"
+    ],
+    "expect_answer": [
+      "manutenzione"
+    ]
+  },
+  {
+    "workspace": "energy-demo",
+    "question": "Quale test controlla che l'IVA sia aggiunta al totale?",
+    "expect_files": [
+      "src/app/budget/budget.service.spec.ts"
+    ]
+  },
+  {
+    "workspace": "energy-demo",
+    "question": "Dove si sommano le righe prima dell'IVA?",
+    "expect_files": [
+      "src/app/budget/budget.service.ts"
+    ],
+    "expect_answer": [
+      "subtotal"
+    ]
+  }
+]

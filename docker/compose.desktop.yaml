@@ -1,0 +1,19 @@
+# Docker Desktop (Windows con WSL2, macOS): rete dei container, con le porte pubblicate solo su
+# questo computer. Ollama e ComfyUI del computer si raggiungono con host.docker.internal.
+services:
+  backend:
+    ports: ["127.0.0.1:${ORKUZIO_API_PORT:-8010}:8010"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      API_HOST: 0.0.0.0
+      AIORCH_DATABASE_URL: postgresql+asyncpg://aiorch:${ORKUZIO_DB_PASSWORD}@postgres:5432/aiorch
+      AIORCH_QDRANT_URL: http://qdrant:6333
+      AIORCH_OLLAMA_URL: http://host.docker.internal:11434
+      AIORCH_COMFYUI_URL: http://host.docker.internal:8188
+  frontend:
+    ports: ["${ORKUZIO_BIND:-127.0.0.1}:${ORKUZIO_UI_PORT:-3010}:3010"]
+    environment:
+      BACKEND_URL: http://backend:8010
+      # Da dentro il container ogni connessione sembra venire dalla rete: server.mjs si basa su
+      # dove è pubblicata la porta.
+      ORKUZIO_PUBLISHED_ON: ${ORKUZIO_BIND:-127.0.0.1}
