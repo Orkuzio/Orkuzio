@@ -20,7 +20,7 @@ when you allow them, and it remembers what matters.
 Workspaces are *local only* by default: their content does not go to remote models. Files change only
 when you apply a proposed change, unless you turn on automatic apply for a project.
 
-The interface is in English and Italian.
+The interface is in English and Italian. Website and guides: [orkuzio.com](https://orkuzio.com).
 
 ## Install
 
