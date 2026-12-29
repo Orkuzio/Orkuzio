@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi.sse import ServerSentEvent
 
+from app.agents.language import output_rule, written_in
 from app.agents.profiles import profile_of
 from app.db.models import (
     Team,
@@ -262,6 +263,8 @@ def task_prompt(
         lines.append(f"\n{REVIEW_RULE if runs else REVIEW_RULE_NO_COMMANDS}")
     else:
         lines.append(f"\n{HANDOFF_RULE}")
+    if rule := output_rule(request):
+        lines.append(rule.lstrip("\n"))
     if act:
         lines.append(f"\n{ACT_RULE}")
     return "\n".join(lines)
@@ -286,6 +289,27 @@ def summary_system(team: Team) -> str:
     )
 
 
+SUMMARY_LABELS = [
+    (r"^Richiesta dell'utente:", "User's request:"),
+    (r"^Risultati del team:", "Team results:"),
+    (r"^(### .+) \(Progettazione\)", r"\1 (Design)"),
+    (r"^(### .+) \(Ragionamento\)", r"\1 (Reasoning)"),
+    (r"^(### .+) \(Codice\)", r"\1 (Code)"),
+    (r"^(### .+) \(Revisione\)", r"\1 (Review)"),
+    (r"^(### .+) \(Ricerca e operazioni\)", r"\1 (Research and operations)"),
+    (r"^Modifiche proposte davvero: nessuna$", "Changes really proposed: none"),
+    (r"^Modifiche proposte davvero:", "Changes really proposed:"),
+    (r"^Estratto dei diff \(fatti: descrivi questi\):", "Diff excerpt (facts: describe these):"),
+    (r"\(da approvare\)", "(to approve)"),
+    (r"→ uscita (\d+)", r"→ exit \1"),
+    (r"^(#+\s*)Consegna\b", r"\1Handoff"),
+    (r"^([\s*-]*)Fatto(\**\s*:)", r"\1Done\2"),
+    (r"^([\s*-]*)File(\**\s*:)", r"\1Files\2"),
+    (r"^([\s*-]*)Verifiche(\**\s*:)", r"\1Checks\2"),
+    (r"^([\s*-]*)Da fare(\**\s*:)", r"\1To do\2"),
+    (r"\bESITO(:\s*\**\s*)DA CORREGGERE\b", r"OUTCOME\1TO FIX"),
+    (r"\bESITO(:\s*\**\s*)OK\b", r"OUTCOME\1OK"),
+]
 SUMMARY_OUTPUT_CHARS = 6_000
 SUMMARY_DIFF_CHARS = 4_000
 SUMMARY_TOTAL_CHARS = 30_000
@@ -296,10 +320,12 @@ def summary_prompt(
     finished: list[TeamTask],
     proposed: dict[str, list[str]] | None = None,
     diffs: dict[str, str] | None = None,
+    user_text: str | None = None,
 ) -> str:
     """Risultati per la sintesi, con un tetto: con molti compiti il contesto del coordinatore
     non basterebbe. Ogni giro di revisione conta solo nell'ultima versione per agente.
-    `proposed`: per agente, le modifiche registrate davvero (fatti, non il racconto)."""
+    `proposed`: per agente, le modifiche registrate davvero (fatti, non il racconto).
+    `user_text`: le parole dell'utente, per la lingua (`request` porta anche note in italiano)."""
     lines = [f"Richiesta dell'utente:\n{request}", "\nRisultati del team:"]
     budget = SUMMARY_TOTAL_CHARS
     latest: dict[str, TeamTask] = {}
@@ -324,7 +350,14 @@ def summary_prompt(
                     f"Estratto dei diff (fatti: descrivi questi):\n```diff\n{excerpt}\n```"
                 )
     lines.append("\nScrivi la risposta finale per l'utente.")
-    return "\n".join(lines)
+    text = "\n".join(lines)
+    user_text = user_text or request
+    if not written_in(user_text):
+        return text
+    # Il modello ricopia le etichette che legge: qui non le cerca più nessuno, quindi in inglese.
+    for italian, english in SUMMARY_LABELS:
+        text = re.sub(italian, english, text, flags=re.M)
+    return text + output_rule(user_text, fixed_words=False)
 
 
 def agent_header(

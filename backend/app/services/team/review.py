@@ -3,6 +3,7 @@
 import re
 import uuid
 
+from app.agents.language import output_rule
 from app.agents.profiles import profile_of
 from app.db.models import (
     Team,
@@ -167,7 +168,8 @@ def replan_messages(
     for t in done:
         output = _ends(t.output or "", REPLAN_OUTPUT_CHARS) or "(nessun risultato)"
         lines.append(f"\n### {t.agent_name} [{t.status}]\n{output}")
-    return [ChatMessage("system", system), ChatMessage("user", "\n".join(lines))]
+    text = "\n".join(lines) + output_rule(request)
+    return [ChatMessage("system", system), ChatMessage("user", text)]
 
 
 def parse_extra_tasks(

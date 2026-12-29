@@ -15,10 +15,13 @@ from app.services.team.planning import (
     PlannedTask,
     coordinator_rung,
     mentioned_files,
+    planning_messages,
     simplify_plan,
 )
-from app.services.team.review import is_review
-from app.services.team.runner import correction_ladder
+from app.services.team.prompts import ACT_RULE, summary_prompt, task_prompt
+from app.services.team.review import is_review, replan_messages
+from app.services.team.runner import correction_ladder, outcome_header
+from app.services.team.setup import default_team
 from tests.conftest import FakeProvider, parse_sse, tool_turn
 from tests.test_team import plan, project, text_turn  # noqa: F401 — project è una fixture
 
@@ -540,3 +543,46 @@ async def test_the_coordinator_plans_with_the_recorded_decisions(
     await client.post(f"/teams/{team['id']}/runs", json={"request": question})
     planning = provider.calls[0]["messages"][0].content
     assert "RESO_STATO" in planning and "SEGRETO_ALTRUI" not in planning
+
+
+def test_an_english_request_gets_an_english_plan_answers_and_summary() -> None:
+    team = default_team("T", None)
+    agent = next(a for a in team.agents if a.name == "Max")
+    task = PlannedTask(agent, team.sections[0], "Fix it", ())
+    english = "The Budget test is failing. Find the cause and fix it in the code."
+    italian = "Il test della cassa fallisce. Trova la causa e correggila nel codice."
+    for request, expected in ((english, True), (italian, False)):
+        texts = [
+            planning_messages(team, request, None)[-1].content,
+            task_prompt(request, task, [], act=True),
+            summary_prompt(request, []),
+            replan_messages(team, request, [])[-1].content,
+        ]
+        assert [("in English" in text) for text in texts] == [expected] * 4
+    # L'invito a usare subito gli strumenti resta in fondo: è lì che funziona.
+    assert task_prompt(english, task, [], act=True).endswith(ACT_RULE)
+
+
+def test_the_outcome_lines_follow_the_language_of_the_request() -> None:
+    state = {"verification": {"status": "verified", "label": "verificato: le prove passano"}}
+    proposed = {"Max": ["a.py (da approvare)"]}
+    assert outcome_header(state, proposed, [], english=True) == (
+        "> **Review outcome: verified: the checks pass**\n"
+        "> Proposed changes: 1 — a.py (to approve); approve them in the “Changes” panel.\n\n"
+    )
+    assert "Esito della revisione: verificato" in outcome_header(state, proposed, [])
+
+
+def test_the_summary_of_an_english_request_reads_no_italian_labels() -> None:
+    output = "Ok.\n## Consegna\n- Fatto: x\n- File: a.py\n- Verifiche: t → uscita 0\nESITO: OK"
+    done = SimpleNamespace(agent_name="Max", section_name="Codice", output=output, status="done")
+    files = {"Max": ["a.py (da approvare)"]}
+    text = summary_prompt("Find the cause and fix it in the code.", [done], files)  # type: ignore[list-item]
+    assert "### Max (Code)" in text and "Changes really proposed: a.py (to approve)" in text
+    leaked = ("Consegna", "Fatto:", "Verifiche", "ESITO", "Modifiche", "uscita")
+    assert not any(w in text for w in leaked)
+    # Le note del coordinatore, in italiano, non cambiano la lingua della risposta.
+    noted = "Fix the bug in it.\n\n(Esito della verifica: non è garantito. Dillo nella sintesi.)"
+    assert "in English" in summary_prompt(noted, [done], files, user_text="Fix the bug in it.")  # type: ignore[list-item]
+    italian = summary_prompt("Trova la causa e correggila nel codice.", [done], files)  # type: ignore[list-item]
+    assert "Modifiche proposte davvero: a.py (da approvare)" in italian and "## Consegna" in italian

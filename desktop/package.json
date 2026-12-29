@@ -1,7 +1,7 @@
 {
   "name": "ai-orchestrator-desktop",
   "productName": "ORKUZIO",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "license": "Apache-2.0",
   "description": "App desktop di ORKUZIO per Windows e Linux",

@@ -52,6 +52,14 @@ LABELS = {
     "rejected": "da correggere",
     "unreviewed": "non rivisto",
 }
+# Come in frontend/src/i18n/server.en.json.
+LABELS_EN = {
+    "verified": "verified: the checks pass",
+    "approved": "approved without evidence (read-only)",
+    "contradicted": "approved but contradicted by the evidence",
+    "rejected": "to fix",
+    "unreviewed": "not reviewed",
+}
 
 
 # Solo i comandi partiti davvero sono prove: rifiutati, non approvati o scaduti in attesa della
@@ -60,6 +68,8 @@ EXECUTED = ("done", "failed")
 # Exit code della shell per «comando non trovato» (127) e «non eseguibile» (126): il comando non è
 # partito, quindi non dice niente sul codice (es. npm assente nella sandbox).
 NOT_RUNNABLE = (126, 127)
+# Tutti i test del progetto, senza filtri né opzioni.
+WHOLE_SUITE = re.compile(r"(?:npm|pnpm|yarn)(?: run)? test|jest|vitest|pytest|phpunit")
 
 
 @dataclass(frozen=True)
@@ -119,6 +129,11 @@ def verify(review_ok: bool | None, commands: list[Command]) -> Verification:
             if c.exit_code == 0 and not exit_code_counts(c.command):
                 continue
             for check in checks:
+                # Tutti i test passano dopo un giro filtrato fallito (visto dal vivo: un filtro
+                # scritto male non trovava test, poi `npm test` passava): vale il giro completo.
+                if c.exit_code == 0 and WHOLE_SUITE.fullmatch(check):
+                    for narrower in [k for k in last if k.startswith(check + " ")]:
+                        del last[narrower]
                 last[check] = c
                 skipped.pop(check, None)
         else:

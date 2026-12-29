@@ -30,7 +30,7 @@ body:
     attributes:
       label: ORKUZIO version
       description: You find it in Settings → Updates.
-      placeholder: 0.4.1
+      placeholder: 0.4.2
     validations:
       required: true
   - type: dropdown

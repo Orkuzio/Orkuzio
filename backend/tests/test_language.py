@@ -1,6 +1,6 @@
 import pytest
 
-from app.agents.language import detect_language, language_instruction
+from app.agents.language import detect_language, language_instruction, output_rule, written_in
 
 
 @pytest.mark.parametrize(
@@ -37,3 +37,11 @@ def test_instruction() -> None:
         "The user's latest message is written in English: reply in English."
     )
     assert language_instruction("ok") is None
+
+
+def test_the_work_table_is_told_the_language_only_when_it_is_not_italian() -> None:
+    assert output_rule("Correggi il test che fallisce nel modulo della cassa.") == ""
+    assert output_rule("ok") == ""  # non chiaro: resta la regola generale
+    rule = output_rule("The Budget test is failing. Find the cause and fix it.")
+    assert "Write everything you say in English" in rule and "ESITO: OK" in rule
+    assert written_in("Pourquoi le test échoue avec cette erreur ?") == "French"

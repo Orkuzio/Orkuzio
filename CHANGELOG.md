@@ -2,6 +2,15 @@
 
 What changes for people who use ORKUZIO. Each version published on GitHub takes its notes from here.
 
+## 0.4.2
+
+- The work table answers in the language of your request: plan, agents' answers and summary. Before, an
+  English request could get Italian answers.
+- More of the work table is translated in the English interface: the proposed plan, the automatic checks
+  and the agents' handoffs.
+- A review is no longer marked as contradicted when a narrower test run fails first and then the whole
+  suite passes.
+
 ## 0.4.1
 
 - Local models get more edits right: ORKUZIO restores the indentation and line breaks they lose, removes

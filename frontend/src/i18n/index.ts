@@ -69,6 +69,21 @@ export function trServer(text: string): string {
   return text;
 }
 
+/** Le parole fisse della consegna e dell'esito: il server le cerca in italiano nelle risposte degli
+ *  agenti, chi legge le vede nella sua lingua. */
+const FORMAT: [RegExp, string][] = [
+  [/^(#+\s*)Consegna\b/gim, "$1Handoff"],
+  [/^([\s*-]*)Fatto(\**\s*:)/gim, "$1Done$2"],
+  [/^([\s*-]*)File(\**\s*:)/gim, "$1Files$2"],
+  [/^([\s*-]*)Verifiche(\**\s*:)/gim, "$1Checks$2"],
+  [/^([\s*-]*)Da fare(\**\s*:)/gim, "$1To do$2"],
+  [/\bESITO(:\s*\**\s*)OK\b/g, "OUTCOME$1OK"],
+  [/\bESITO(:\s*\**\s*)DA CORREGGERE\b/g, "OUTCOME$1TO FIX"],
+];
+
+export const trFormat = (text: string) =>
+  LANG === "it" ? text : FORMAT.reduce((out, [from, to]) => out.replace(from, to), text);
+
 /** Solo i campi con le frasi del server: mai i testi delle chat, i file o i nomi. */
 const SERVER_FIELDS = new Set([
   "after", "before", "budget", "detail", "error", "evidence", "label", "last_error", "message", "reason", "reasons",

@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from app.agents.auto import Rung
+from app.agents.language import output_rule
 from app.agents.profiles import profile_of
 from app.db.models import (
     Team,
@@ -214,7 +215,7 @@ def planning_messages(
     if material:
         user += ("\n\nMateriale allegato (estratti; gli agenti ricevono il testo completo):\n"
                  + material)  # fmt: skip
-    return [ChatMessage("system", system), ChatMessage("user", user)]
+    return [ChatMessage("system", system), ChatMessage("user", user + output_rule(request))]
 
 
 # --- richieste precise ------------------------------------------------------------------------

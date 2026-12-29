@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.auto import AUTO, Rung, load_options
+from app.agents.language import written_in
 from app.agents.profiles import profile_of
 from app.agents.routing import rung_key
 from app.api.schemas import ProposalOut
@@ -48,7 +49,7 @@ from app.orchestration.review_model import (
     choose_reviewer,
     same_model,
 )
-from app.orchestration.verify import Command, verify
+from app.orchestration.verify import LABELS_EN, Command, verify
 from app.runtime import capabilities
 from app.runtime.context import MemoryQuery, build_context
 from app.runtime.limits import Exceeded, RunUsage, check_run, check_task
@@ -943,6 +944,7 @@ async def execute_run(
                     finished,
                     proposed,
                     await proposed_diffs(sessionmaker, finished),
+                    user_text=request,
                 ),
             ),
         ]
@@ -954,11 +956,14 @@ async def execute_run(
             and not any(proposed.get(t.agent_name) for t in editors)
         )  # fmt: skip
         if no_edits:
-            parts.append(NO_EDIT_SUMMARY)
-            yield _event("summary_token", text=NO_EDIT_SUMMARY)
+            nothing = NO_EDIT_SUMMARY_EN if written_in(request) else NO_EDIT_SUMMARY
+            parts.append(nothing)
+            yield _event("summary_token", text=nothing)
         # Esito scritto dal codice, dai fatti: verdetto della revisione, cosa correggere,
         # modifiche vere, verifiche dichiarate ma mai eseguite. Il racconto viene dopo.
-        if outcome := outcome_header(state, proposed, finished, skip_edits=no_edits):
+        if outcome := outcome_header(
+            state, proposed, finished, skip_edits=no_edits, english=bool(written_in(request))
+        ):
             parts.append(outcome)
             yield _event("summary_token", text=outcome)
         try:
@@ -1050,6 +1055,10 @@ NO_EDIT_SUMMARY = (
     "> **Nessuna modifica proposta ai file in questo lavoro**: non c'è niente da approvare. "
     "Se qui sotto si parla di file modificati, non è avvenuto.\n\n"
 )
+NO_EDIT_SUMMARY_EN = (
+    "> **No file changes proposed in this job**: there is nothing to approve. "
+    "If the text below mentions changed files, it did not happen.\n\n"
+)
 
 
 log = logging.getLogger(__name__)
@@ -1071,47 +1080,68 @@ CHECKS_NUDGE = (
 )
 
 
+# Le prime righe della sintesi: in italiano, o in inglese per le richieste in altre lingue.
+OUTCOME = {
+    "review": ("Esito della revisione", "Review outcome"),
+    "fix": ("Da correggere", "To fix"),
+    "changes": ("Modifiche proposte", "Proposed changes"),
+    "apply": ("; si approvano nel pannello «Modifiche».", "; approve them in the “Changes” panel."),
+    "none": ("nessuna.", "none."),
+    "to_approve": ("(da approvare)", "(to approve)"),
+    "never_run": (
+        "Attenzione: la revisione cita verifiche che nessuno ha eseguito.",
+        "Warning: the review mentions checks that nobody ran.",
+    ),
+    "missing": ("File citati che non esistono", "Files mentioned that do not exist"),
+    "unverified": ("Verifiche dichiarate ma non eseguite", "Checks claimed but not run"),
+    "no_command": ("(nessun comando è partito).", "(no command was started)."),
+}
+
+
 def outcome_header(
     state: dict[str, Any],
     proposed: dict[str, list[str]],
     finished: list[TeamTask],
     *,
     skip_edits: bool = False,
+    english: bool = False,
 ) -> str:
     """Le prime righe della sintesi, scritte dal codice: non le può cambiare il modello."""
     checked = state.get("verification")
     if not checked:
         return ""
-    lines = [f"> **Esito della revisione: {checked['label']}**"]
+    say = {key: pair[english] for key, pair in OUTCOME.items()}
+    label = LABELS_EN.get(checked["status"], checked["label"]) if english else checked["label"]
+    lines = [f"> **{say['review']}: {label}**"]
     last = state.get("last_review") or {}
     if last and not last.get("ok") and last.get("feedback"):
         feedback = " ".join(str(last["feedback"]).split())
-        lines.append(f"> Da correggere ({last.get('agent')}): {feedback[:600]}"
+        lines.append(f"> {say['fix']} ({last.get('agent')}): {feedback[:600]}"
                      + ("…" if len(feedback) > 600 else ""))  # fmt: skip
     if not skip_edits:
         files = [f for names in proposed.values() for f in names]
+        shown = ", ".join(files[:6]).replace(OUTCOME["to_approve"][0], say["to_approve"])
         lines.append(
-            f"> Modifiche proposte: {len(files)} — {', '.join(files[:6])}"
-            + (" …" if len(files) > 6 else "") + "; si approvano nel pannello «Modifiche»."
-            if files else "> Modifiche proposte: nessuna."
+            f"> {say['changes']}: {len(files)} — {shown}"
+            + (" …" if len(files) > 6 else "") + say["apply"]
+            if files else f"> {say['changes']}: {say['none']}"
         )  # fmt: skip
     if any(str(e).startswith("la revisione cita verifiche mai eseguite")
            for e in checked.get("evidence") or []):  # fmt: skip
-        lines.append("> Attenzione: la revisione cita verifiche che nessuno ha eseguito.")
+        lines.append(f"> {say['never_run']}")
     missing: dict[str, list[Any]] = {
         t.agent_name: list((t.handoff or {}).get("missing_files") or []) for t in finished
         if (t.handoff or {}).get("missing_files")
     }  # fmt: skip
     if missing:
-        lines.append("> File citati che non esistono: " + "; ".join(
+        lines.append(f"> {say['missing']}: " + "; ".join(
             f"{agent} ({', '.join(map(str, files[:4]))})" for agent, files in missing.items()
         ) + ".")  # fmt: skip
     unverified = sorted(
         {t.agent_name for t in finished if (t.handoff or {}).get("checks_unverified")}
     )
     if unverified:
-        lines.append(f"> Verifiche dichiarate ma non eseguite: {', '.join(unverified)} (nessun "
-                     "comando è partito).")  # fmt: skip
+        lines.append(f"> {say['unverified']}: {', '.join(unverified)} {say['no_command']}")
     return "\n".join(lines) + "\n\n"
 
 

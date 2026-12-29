@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { AgentMonitor } from "./agent-monitor";
 import { FlowView } from "./flow-view";
 import { Avatar } from "./work-table";
-import { LOCALE, tr, trServer } from "@/i18n";
+import { LOCALE, tr, trFormat, trServer } from "@/i18n";
 
 export type LiveTask = TeamTask & {
   items: Item[];
@@ -130,7 +130,7 @@ function ReloadNote({ reloads }: { reloads: { count: number; seconds: number } }
 /** Consumo del lavoro rispetto ai limiti del Run: token, costo, tempo, compiti. */
 /** Le note del piano: il ragionamento del coordinatore, poi il tavolo proposto con gli agenti a
  * pillole. Il testo arriva in un pezzo solo («… Tavolo proposto — Lavorano: …; …»). */
-function PlanNotes({ notes }: { notes?: string | null }) {
+function PlanNotes({ notes, title = true }: { notes?: string | null; title?: boolean }) {
   const [reasoning = "", table = ""] = (notes ?? "").split(/\s*Tavolo proposto\s*—\s*/);
   const why = reasoning.replace(/^[\s—-]+/, "").trim();
   const parts = table
@@ -141,7 +141,7 @@ function PlanNotes({ notes }: { notes?: string | null }) {
   const others = parts.filter((p) => !p.startsWith("Lavorano:"));
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="font-medium">{tr("Piano")}</span>
+      {title ? <span className="font-medium">{tr("Piano")}</span> : null}
       {why ? <p className="max-w-prose text-muted-foreground">{why}</p> : null}
       {working.length ? (
         <div className="flex flex-wrap items-center gap-1.5" aria-label={tr("Tavolo proposto")}>
@@ -151,13 +151,13 @@ function PlanNotes({ notes }: { notes?: string | null }) {
             return (
               <span key={entry} className="rounded-full bg-agent/10 px-2 py-0.5 text-xs">
                 <span className="font-medium">{name}</span>
-                {role ? <span className="text-muted-foreground"> · {role}</span> : null}
+                {role ? <span className="text-muted-foreground"> · {trServer(role)}</span> : null}
               </span>
             );
           })}
         </div>
       ) : null}
-      {others.length ? <p className="text-xs text-muted-foreground">{others.join(" · ")}</p> : null}
+      {others.length ? <p className="text-xs text-muted-foreground">{others.map(trServer).join(" · ")}</p> : null}
     </div>
   );
 }
@@ -402,7 +402,7 @@ function TaskCard({
           ) : view === "Dettagli" ? (
             task.items.map((item) =>
               item.kind === "text" ? (
-                <AssistantText key={item.id} item={item} />
+                <AssistantText key={item.id} item={{ ...item, content: trFormat(item.content) }} />
               ) : item.kind === "tool" ? (
                 // Le proposte si approvano tutte insieme in «Modifiche», dopo l'esito: qui solo il passo.
                 <ToolCard key={item.id} item={item} onDecide={onDecide} />
@@ -512,7 +512,7 @@ function SimulationView({
     <div className="flex flex-col gap-3 rounded-xl border border-amber-400/40 bg-amber-400/5 p-4 text-sm" aria-label={tr("Piano da approvare")}>
       <p className="flex items-center gap-2 font-medium">
         <FlaskConical className="size-4 text-amber-400" />{" "}{tr("Piano da approvare: nessun agente ha ancora lavorato")}</p>
-      {notes ? <p className="text-xs text-muted-foreground">{notes}</p> : null}
+      {notes ? <div className="text-xs"><PlanNotes notes={notes} title={false} /></div> : null}
       {simulation.cloud.length ? (
         <p className="text-xs text-muted-foreground">
           <Cloud className="mr-1 inline size-3.5" />{tr("Avviandolo ti verrà chiesto il cloud per:")}{" "}{simulation.cloud.map((c) => `${c.agent} (${c.models.join(", ")})`).join("; ")}.

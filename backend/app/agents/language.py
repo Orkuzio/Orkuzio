@@ -58,6 +58,34 @@ def detect_language(text: str) -> str | None:
     return None
 
 
+def written_in(request: str) -> str | None:
+    """La lingua della richiesta quando non è l'italiano delle istruzioni; altrimenti None."""
+    language = detect_language(request)
+    return None if language == "Italian" else language
+
+
+def output_rule(request: str, *, fixed_words: bool = True) -> str:
+    """Promemoria per il tavolo di lavoro, in fondo al messaggio; vuoto per l'italiano.
+
+    Visto dal vivo: richiesta in inglese, ma piano, risposte e sintesi in italiano come le
+    istruzioni. Le parole che il codice cerca nelle risposte restano quelle."""
+    language = written_in(request)
+    if language is None:
+        return ""
+    text = (
+        f"\n\nIMPORTANT: the user's request is written in {language}. Write everything you say in "
+        f"{language}: plan notes, instructions, criteria, explanations, answers and summaries. "
+        "These instructions are in Italian only for internal reasons: do not answer in Italian. "
+    )
+    if not fixed_words:  # la sintesi per l'utente: nessun formato da rispettare
+        return text + "In the app the panel is called “Changes” and its button “Apply”."
+    return text + (
+        "Keep exactly as they are only the fixed words of the required formats (JSON keys, "
+        "«## Consegna», «Fatto:», «File:», «Verifiche:», «Da fare:», «ESITO: OK», "
+        "«ESITO: DA CORREGGERE») and the names of agents and files."
+    )
+
+
 def language_instruction(text: str) -> str | None:
     language = detect_language(text)
     if language is None:

@@ -10,7 +10,7 @@ import { isClimb, isNudge, type Item, type ToolItem } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
 
 import type { LiveTask, TaskActivity } from "./run-view";
-import { LOCALE, tr } from "@/i18n";
+import { LOCALE, tr, trFormat, trServer } from "@/i18n";
 
 const EDIT_TOOLS = new Set(["propose_edit", "create_file", "propose_patch", "withdraw_edit"]);
 const SEARCH_TOOLS = new Set(["search", "semantic_search", "list_dir", "search_history"]);
@@ -224,20 +224,20 @@ function LogRow({ row, onDecide }: { row: Row; onDecide: (id: string, action: Pr
     icon = nudge ? <Bell className="size-3.5 text-amber-300" /> : <ArrowUpRight className="size-3.5 text-sky-300" />;
     label = (
       <span className={cn("truncate", nudge ? "text-amber-200" : "text-sky-200")}>
-        {row.item.text}
+        {trServer(row.item.text)}
         {row.item.detail ? <span className="text-muted-foreground"> — {row.item.detail.split("\n")[0].slice(0, 140)}</span> : null}
       </span>
     );
   } else {
     icon = <MessageSquareText className="size-3.5 text-muted-foreground" />;
-    const first = row.item.content.trim().split("\n").find((l) => l.trim()) ?? "";
+    const first = trFormat(row.item.content).trim().split("\n").find((l) => l.trim()) ?? "";
     label = (
       <span className="truncate">
         {row.item.error ? <span className="text-destructive">{row.item.error}</span> : row.item.streaming ? tr("Scrive…") : tr("Risponde")}
         {first ? <span className="text-muted-foreground"> — {first.replace(/[#*`]/g, "").slice(0, 140)}</span> : null}
       </span>
     );
-    detail = <AssistantText item={row.item} />;
+    detail = <AssistantText item={{ ...row.item, content: trFormat(row.item.content) }} />;
   }
   const status =
     row.kind === "tool" ? (

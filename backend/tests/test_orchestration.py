@@ -155,3 +155,15 @@ def test_handoff_files_without_the_comments_around_them() -> None:
         "a.py", "Dockerfile", "docs/il mio file.md",
     ]  # fmt: skip
     assert files("nessuno") == []
+
+
+def test_the_whole_suite_passing_later_replaces_an_earlier_filtered_run() -> None:
+    """Visto dal vivo: un filtro senza corrispondenze esce 1, poi tutti i test passano."""
+    from app.orchestration.verify import Command, verify
+
+    filtered = Command("npm test -- --testPathPattern=budget", 1, "failed")
+    whole = Command("npm test", 0)
+    assert verify(True, [filtered, whole]).status == "verified"
+    assert verify(True, [whole, filtered]).status == "contradicted"  # l'ultimo è il filtrato
+    lint = Command("npm run lint", 1, "failed")
+    assert verify(True, [filtered, lint, whole]).status == "contradicted"  # altro controllo
