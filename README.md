@@ -22,6 +22,12 @@ when you apply a proposed change, unless you turn on automatic apply for a proje
 
 The interface is in English and Italian. Website and guides: [orkuzio.com](https://orkuzio.com).
 
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=K0t_WHFyixE"><img src="docs/demo.jpg" width="640" alt="Watch the demo on YouTube: a team of local AI agents fixes a failing test"></a>
+</p>
+
+One failing test, one request: [watch the one-minute demo](https://www.youtube.com/watch?v=K0t_WHFyixE).
+
 ## Install
 
 **You need** Docker with Compose. [Ollama](https://ollama.com) is optional but recommended: it runs the
