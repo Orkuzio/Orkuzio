@@ -4,6 +4,7 @@ import { Globe, Brain, History, LoaderCircle, Pencil, Pin, PinOff, Plus, Search,
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
 import { Input } from "@/components/ui/input";
 import { api, type Fact, type FactKind, type GraphEdge, type GraphNode, type MemoryStatus, memoryApi, type Workspace } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -178,21 +179,18 @@ function AddFact({ workspaces, onAdded }: { workspaces: Workspace[]; onAdded: ()
         aria-label={tr("Nuovo ricordo")}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <select className="h-8 rounded-md border border-border bg-background px-2" value={kind} onChange={(e) => setKind(e.target.value as FactKind)} aria-label={tr("Tipo")}>
-          {KINDS.map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select className="h-8 rounded-md border border-border bg-background px-2" value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} aria-label={tr("Ambito")}>
-          <option value={GLOBAL}>{tr("Globale: vale ovunque")}</option>
-          <option value="">{tr("Solo fuori dai workspace")}</option>
-          {workspaces.map((w) => (
-            <option key={w.id} value={w.id}>{tr("Solo in")}{" "}{w.name}
-            </option>
-          ))}
-        </select>
+        <Choice size="sm" label={tr("Tipo")} value={kind} options={KINDS.map(([value, label]) => ({ value, label }))} onChange={setKind} />
+        <Choice
+          size="sm"
+          label={tr("Ambito")}
+          value={workspaceId}
+          options={[
+            { value: GLOBAL, label: tr("Globale: vale ovunque") },
+            { value: "", label: tr("Solo fuori dai workspace") },
+            ...workspaces.map((w) => ({ value: w.id, label: `${tr("Solo in")} ${w.name}` })),
+          ]}
+          onChange={setWorkspaceId}
+        />
         <div className="ml-auto flex gap-2">
           <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{tr("Annulla")}</Button>
           <Button
@@ -338,19 +336,12 @@ export function MemoryApp() {
                   <Search className="absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
                   <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Cerca nella memoria…")} className="pl-8" />
                 </div>
-                <select
-                  className="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                <Choice
+                  label="Workspace"
                   value={workspaceId}
-                  onChange={(e) => setWorkspaceId(e.target.value)}
-                  aria-label="Workspace"
-                >
-                  <option value="">{tr("Tutti")}</option>
-                  {workspaces.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[{ value: "", label: tr("Tutti") }, ...workspaces.map((w) => ({ value: w.id, label: w.name }))]}
+                  onChange={setWorkspaceId}
+                />
               </div>
               <div className="flex flex-wrap gap-1">
                 {[["", tr("tutti")] as [FactKind | "", string], ...KINDS].map(([k, label]) => (

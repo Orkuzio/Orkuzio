@@ -4,6 +4,7 @@ import { Cpu, Gauge, HardDrive, LoaderCircle, MemoryStick, Zap } from "lucide-re
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { Choice } from "@/components/ui/choice";
 import { shortName } from "@/components/chat/image-controls";
 import { JobsPanel } from "@/components/monitor/jobs-panel";
 import { OutcomesPanel } from "@/components/monitor/outcomes-panel";
@@ -200,16 +201,18 @@ export function MonitorApp() {
             <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold text-muted-foreground">{tr("Modelli")}</h2>
-                <select
-                  className="ml-auto h-7 rounded-md border border-border bg-background px-2 text-xs"
-                  value={days}
-                  onChange={(e) => setDays(Number(e.target.value))}
-                  aria-label={tr("Periodo")}
-                >
-                  <option value={1}>{tr("oggi")}</option>
-                  <option value={7}>{tr("7 giorni")}</option>
-                  <option value={30}>{tr("30 giorni")}</option>
-                </select>
+                <Choice
+                  size="sm"
+                  className="ml-auto"
+                  label={tr("Periodo")}
+                  value={String(days)}
+                  options={[
+                    { value: "1", label: tr("oggi") },
+                    { value: "7", label: tr("7 giorni") },
+                    { value: "30", label: tr("30 giorni") },
+                  ]}
+                  onChange={(d) => setDays(Number(d))}
+                />
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">

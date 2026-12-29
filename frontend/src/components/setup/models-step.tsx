@@ -6,6 +6,7 @@ import { type ReactNode, useState } from "react";
 
 import { emptyForm, PRESETS, ProviderDialog } from "@/components/settings/providers-section";
 import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
 import { Input } from "@/components/ui/input";
 import { tr } from "@/i18n";
 import { type Setup, setupApi } from "@/lib/api";
@@ -102,14 +103,13 @@ export function ModelsStep({
             {local.length ? (
               <label className="flex flex-wrap items-center gap-2">
                 <span>{tr("Modello da cui partire")}</span>
-                <select
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 font-mono text-sm"
+                <Choice
+                  label={tr("Modello da cui partire")}
+                  className="flex-1"
                   value={model ?? ""}
-                  onChange={(e) => onModel(e.target.value || null)}
-                >
-                  <option value="">{tr("Sceglie ORKUZIO")}</option>
-                  {local.map((name) => <option key={name} value={name}>{short(name)}</option>)}
-                </select>
+                  options={[{ value: "", label: tr("Sceglie ORKUZIO") }, ...local.map((name) => ({ value: name, label: short(name) }))]}
+                  onChange={(name) => onModel(name || null)}
+                />
               </label>
             ) : null}
             <ul className="divide-y divide-border/60">

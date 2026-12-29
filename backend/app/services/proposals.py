@@ -242,6 +242,76 @@ def _same_block(lines: list[str]) -> bool:
     return indents[0] == indents[-1] and min(indents) == indents[0]
 
 
+# Dove una riga che comincia con «+» è testo normale, non il segno di un diff.
+_PLUS_IS_TEXT = {".md", ".mdx", ".markdown", ".rst", ".txt", ".csv", ".diff", ".patch"}
+# «+codice» o «+    codice»: con un solo spazio può essere un'espressione («+ altro») o un elenco.
+_DIFF_MARK = re.compile(r"^\+(?! \S)")
+
+
+def without_diff_marks(path: str, content: str, new_text: str) -> str:
+    """new_text senza i «+» copiati da un diff (e senza le righe «-» del file che toglierebbe).
+
+    Visto dal vivo: gpt-oss:20b trova la correzione giusta e scrive «+filtered = …»; il «+»
+    finiva nel file e il codice non partiva più. Se il file ha già righe così, non si tocca."""
+    if Path(path).suffix.lower() in _PLUS_IS_TEXT:
+        return new_text
+    lines = new_text.split("\n")
+    plus = [line for line in lines if line.startswith("+")]
+    if not plus or not all(_DIFF_MARK.match(line) for line in plus):
+        return new_text
+    existing = content.replace("\r\n", "\n").split("\n")
+    if any(line.startswith("+") for line in existing):
+        return new_text
+    known = {line.strip() for line in existing if line.strip()}
+    return "\n".join(
+        line.removeprefix("+")
+        for line in lines
+        if not (line.startswith("-") and line[1:].strip() in known)
+    )
+
+
+_ESCAPED = re.compile(r'\\([ntr"\\])')
+_UNESCAPED = {"n": "\n", "t": "\t", "r": "", '"': '"', "\\": "\\"}
+
+
+def _splits_a_string(text: str) -> bool:
+    """Vero se un a capo cade forse dentro una stringa: due righe di seguito con le virgolette
+    spaiate, come `"` e `".join(x)`."""
+    lines = text.replace('"""', "").replace("'''", "").split("\n")
+    return any(
+        first.count(quote) % 2 and second.count(quote) % 2
+        for first, second in zip(lines, lines[1:], strict=False)
+        for quote in "\"'`"
+    )
+
+
+def with_real_newlines(content: str, old_text: str, new_text: str) -> tuple[str, str]:
+    """old_text e new_text con gli a capo veri, se il modello li ha scritti come «\\n».
+
+    Visto dal vivo: qwen3 con ragionamento manda la correzione giusta su una riga sola, con «\\n»
+    al posto degli a capo, e ripete la stessa chiamata a ogni rifiuto. Vale solo se il testo
+    rimesso a posto è davvero nel file; nel dubbio resta tutto com'è."""
+    if "\n" in old_text or "\\n" not in old_text or old_text in content:
+        return old_text, new_text
+    in_file = [line.strip() for line in content.splitlines() if line.strip()]
+    # Tutto con una barra di troppo (anche virgolette e barre), oppure soltanto gli a capo.
+    for restore in (
+        lambda text: _ESCAPED.sub(lambda m: _UNESCAPED[m[1]], text),
+        lambda text: text.replace("\\n", "\n"),
+    ):
+        old = restore(old_text)
+        key = [line.strip() for line in (_strip_line_numbers(old) or old).split("\n")]
+        key = [line for line in key if line]
+        n = len(key)
+        if not key or not any(in_file[i : i + n] == key for i in range(len(in_file) - n + 1)):
+            continue
+        new = new_text if "\n" in new_text else restore(new_text)
+        if new != new_text and _splits_a_string(new):
+            continue
+        return old, new
+    return old_text, new_text
+
+
 def replace_once(content: str, old_text: str, new_text: str) -> str:
     """Sostituisce `old_text`, che deve comparire esattamente una volta.
 
@@ -287,6 +357,59 @@ def replace_once(content: str, old_text: str, new_text: str) -> str:
     return result.replace("\n", "\r\n") if crlf else result
 
 
+def _true_end(lines: list[str], old_text: str, start: int, end: int) -> int:
+    """L'ultima riga da sostituire. Se il modello ha copiato in old_text un blocco che nel file
+    c'è davvero da `start` in poi, vale il blocco: visto dal vivo un `end_line` più corto, che
+    lasciava nel file le ultime righe due volte."""
+    old = [line.strip() for line in _trim_blank(old_text.split("\n"))]
+    stop = start - 1 + len(old)
+    if stop > end and [line.strip() for line in lines[start - 1 : stop]] == old:
+        return stop
+    return end
+
+
+def _repeated_tail(lines: list[str], new_text: str, start: int, end: int) -> int:
+    """Quante righe alla fine di new_text ci sono già, uguali, subito dopo `end`: resterebbero
+    due volte. 0 se non è chiaro (righe troppo comuni, come una parentesi)."""
+    if REPEATS_ALLOWED.get():
+        return 0
+    new = [line.strip() for line in _trim_blank(new_text.split("\n"))]
+    old = [line.strip() for line in lines[start - 1 : end]]
+    after = [line.strip() for line in lines[end : end + len(new)]]
+    for n in range(min(len(new), len(after)), 0, -1):
+        tail = new[-n:]
+        if tail == after[:n] and sum(map(len, tail)) >= DUPLICATE_MIN_CHARS and old[-n:] != tail:
+            return n
+    return 0
+
+
+def _with_file_indent(first: str, file_line: str, new_text: str) -> str:
+    """new_text con l'indentazione del file, se il modello l'ha persa copiando la prima riga o
+    ne ha messa di più."""
+    lines = new_text.split("\n")
+    filled = [i for i, line in enumerate(lines) if line.strip()]
+    if not filled or first.strip() != file_line.strip():
+        return new_text
+    given, real = _indent(first), _indent(file_line)
+    if given == real or _indent(lines[filled[0]]) != given:
+        return new_text
+    if given.startswith(real):  # rientro di troppo, uguale per tutto il blocco
+        if not all(_indent(lines[i]).startswith(given) for i in filled):
+            return new_text
+        return "\n".join(line.removeprefix(given[len(real) :]) for line in lines)
+    if not real.startswith(given):
+        return new_text
+    missing = real[len(given) :]
+    rest = [len(_indent(lines[i])) for i in filled[1:]]
+    opens = lines[filled[0]].rstrip().endswith((":", "{", "(", "["))
+    # Le altre righe sono già al posto giusto: è saltato solo il rientro della prima.
+    only_first = bool(rest) and min(rest) >= len(real) + opens
+    shifted = filled[:1] if only_first else filled
+    for i in shifted:
+        lines[i] = missing + lines[i]
+    return "\n".join(lines)
+
+
 def replace_lines(content: str, first_line: str, new_text: str, start: int, end: int) -> str:
     """Sostituisce le righe da `start` a `end` (comprese), coi numeri che mostra read_file.
 
@@ -314,14 +437,23 @@ def replace_lines(content: str, first_line: str, new_text: str, start: int, end:
             f"La riga {start} del file è «{lines[start - 1].strip()[:120]}», non "
             f"«{first.strip()[:120]}».{where} Rileggi il punto con read_file e correggi i numeri."
         )
+    old_text = first_line.replace("\r\n", "\n")
+    end = _true_end(lines, _strip_line_numbers(old_text) or old_text, start, end)
     replaced = "\n".join(lines[start - 1 : end])
     new_text = new_text.replace("\r\n", "\n")
     if numbered is not None:
         new_text = _strip_line_numbers(new_text) or new_text
+    new_text = _with_file_indent(first, lines[start - 1], new_text)
     if (line := _duplicated(replaced, new_text)) is not None:
         raise ProposalError(
             f"new_text ripete una riga che c'è già: «{line[:120]}». In new_text scrivi il testo "
             "come deve diventare, con quella riga una volta sola."
+        )
+    if again := _repeated_tail(lines, new_text, start, end):
+        raise ProposalError(
+            f"Le ultime righe di new_text ci sono già nel file dopo la riga {end} (fino alla "
+            f"{end + again}): resterebbero due volte. Usa end_line={end + again}, oppure toglile "
+            "da new_text."
         )
     lines[start - 1 : end] = new_text.removesuffix("\n").split("\n") if new_text else []
     result = "\n".join(lines)
@@ -350,6 +482,8 @@ async def propose_edit(
     if pending is None and not target.is_file():
         raise ProposalError(f"Non è un file: {path}")
     before = pending if pending is not None else _read(target)
+    old_text, new_text = with_real_newlines(before, old_text, new_text)
+    new_text = without_diff_marks(rel, before, new_text)
     after = (
         replace_lines(before, old_text, new_text, *lines)
         if lines

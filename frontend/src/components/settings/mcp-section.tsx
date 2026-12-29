@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
 import { useConfirm } from "@/components/ui/confirm";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -375,11 +376,17 @@ function ServerDialog({
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-muted-foreground">{tr("Accesso")}</span>
-                <select className="h-9 rounded-md border border-input bg-transparent px-2" value={body.auth} onChange={(e) => set({ auth: e.target.value as McpServerIn["auth"] })}>
-                  <option value="oauth">{tr("OAuth (login nel browser)")}</option>
-                  <option value="bearer">Token (Authorization: Bearer)</option>
-                  <option value="none">{tr("Nessuno")}</option>
-                </select>
+                <Choice
+                  label={tr("Accesso")}
+                  className="w-full"
+                  value={body.auth}
+                  options={[
+                    { value: "oauth", label: tr("OAuth (login nel browser)") },
+                    { value: "bearer", label: "Token (Authorization: Bearer)" },
+                    { value: "none", label: tr("Nessuno") },
+                  ]}
+                  onChange={(auth) => set({ auth })}
+                />
               </label>
               {body.auth === "bearer" ? (
                 <label className="flex flex-col gap-1">
@@ -409,13 +416,13 @@ function ServerDialog({
           )}
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">{tr("Conferme")}</span>
-            <select className="h-9 rounded-md border border-input bg-transparent px-2" value={body.approval} onChange={(e) => set({ approval: e.target.value as McpServerIn["approval"] })}>
-              {(Object.keys(APPROVAL) as McpServer["approval"][]).map((a) => (
-                <option key={a} value={a}>
-                  {APPROVAL[a]}
-                </option>
-              ))}
-            </select>
+            <Choice
+              label={tr("Conferme")}
+              className="w-full"
+              value={body.approval}
+              options={(Object.keys(APPROVAL) as McpServer["approval"][]).map((a) => ({ value: a, label: APPROVAL[a] }))}
+              onChange={(approval) => set({ approval })}
+            />
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" className="accent-[var(--primary)]" checked={body.enabled} onChange={(e) => set({ enabled: e.target.checked })} />{tr("Attivo (strumenti offerti ai modelli)")}</label>

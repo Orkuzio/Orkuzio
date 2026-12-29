@@ -4,6 +4,7 @@ import { Copy, FileText, History, LoaderCircle, Pencil, Plus, Trash2, Upload } f
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
 import { useConfirm } from "@/components/ui/confirm";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -225,13 +226,13 @@ function SpecialistDialog({
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">{tr("Profilo di base (strumenti e permessi)")}</span>
-            <select className={cn(field, "h-9 py-0")} value={body.base_profile} onChange={(e) => set({ base_profile: e.target.value as BaseProfile })}>
-              {(Object.keys(BASES) as BaseProfile[]).map((b) => (
-                <option key={b} value={b}>
-                  {BASES[b]}
-                </option>
-              ))}
-            </select>
+            <Choice
+              label={tr("Profilo di base (strumenti e permessi)")}
+              className="w-full"
+              value={body.base_profile}
+              options={(Object.keys(BASES) as BaseProfile[]).map((b) => ({ value: b, label: BASES[b] }))}
+              onChange={(base_profile) => set({ base_profile })}
+            />
           </label>
           <label className="flex flex-col gap-1 sm:col-span-2">
             <span className="text-xs font-medium text-muted-foreground">{tr("Descrizione")}</span>

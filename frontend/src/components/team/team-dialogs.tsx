@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { type AgentSuggestion, cachedSpecialists, type ModelInfo, PROFILE_LABELS, type Specialist, type SectionColor, type TeamAgent, type TeamSection, type Workspace } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,15 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; 
 }
 
 // Se gli specialisti non sono ancora caricati: i profili storici.
+/** Chi rivede, quando non è un modello preciso. */
+const REVIEWERS: Record<string, string> = {
+  "auto-diverso": "Diverso dall'autore, se privacy, capacità e budget lo permettono",
+  agent: "Quello dell'agente che rivede",
+};
+
+/** Gradino della scala Auto, senza provider: "qwen3:8b · ragiona". */
+const rungName = (rung: string) => rung.replace(/^@[^/]+\//, "").replace("+think", " · ragiona");
+
 const FALLBACK = (Object.keys(PROFILE_LABELS) as string[]).map((slug) => ({
   slug,
   name: PROFILE_LABELS[slug as keyof typeof PROFILE_LABELS],
@@ -105,6 +115,7 @@ export function AgentDialog({
   }, []);
   const update = (patch: Partial<AgentDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const section = sections.find((s) => s.id === draft.section_id);
+  const choices = specialists.length ? specialists : FALLBACK;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -159,34 +170,34 @@ export function AgentDialog({
             <Input id="a-name" value={draft.name} onChange={(e) => update({ name: e.target.value })} placeholder={tr("es. Ada")} autoFocus />
           </Field>
           <Field label={tr("Sezione")} htmlFor="a-section">
-            <select
-              id="a-section"
-              value={draft.section_id}
-              onChange={(e) => update({ section_id: e.target.value })}
-              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-            >
-              {sections.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {trServer(s.name)}
-                </option>
-              ))}
-            </select>
+            <Select value={draft.section_id} onValueChange={(v) => v && update({ section_id: String(v) })}>
+              <SelectTrigger id="a-section" className="w-full">
+                <SelectValue>{section ? trServer(section.name) : ""}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {sections.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {trServer(s.name)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Field>
         </div>
         <Field label={tr("Specialista")} htmlFor="a-profile">
-          <select
-            id="a-profile"
-            value={draft.profile ?? "general"}
-            onChange={(e) => update({ profile: e.target.value })}
-            className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-          >
-            {(specialists.length ? specialists : FALLBACK).map((s) => (
-              <option key={s.slug} value={s.slug} disabled={!s.enabled}>
-                {s.name}
-                {s.stacks.length ? ` · ${s.stacks.join(", ")}` : ""}
-              </option>
-            ))}
-          </select>
+          <Select value={draft.profile ?? "general"} onValueChange={(v) => v && update({ profile: String(v) })}>
+            <SelectTrigger id="a-profile" className="w-full">
+              <SelectValue>{choices.find((s) => s.slug === (draft.profile ?? "general"))?.name ?? draft.profile}</SelectValue>
+            </SelectTrigger>
+            <SelectContent className="max-h-[70vh]">
+              {choices.map((s) => (
+                <SelectItem key={s.slug} value={s.slug} disabled={!s.enabled}>
+                  {s.name}
+                  {s.stacks.length ? <span className="text-muted-foreground">{s.stacks.join(", ")}</span> : null}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <p className="text-xs text-muted-foreground">
             {specialists.find((s) => s.slug === (draft.profile ?? "general"))?.description ?? ""}{" "}{tr("Si configurano in Impostazioni → Specialisti. I comandi partono solo se ammessi e approvati.")}</p>
         </Field>
@@ -204,19 +215,19 @@ export function AgentDialog({
         </Field>
         {draft.model === "auto" && modelProps.preferred?.length ? (
           <Field label={tr("Auto: parti da")} htmlFor="a-auto-start">
-            <select
-              id="a-auto-start"
-              className="h-9 w-full rounded-full border border-input bg-background px-3 text-sm"
-              value={draft.auto_start ?? ""}
-              onChange={(e) => update({ auto_start: e.target.value })}
-            >
-              <option value="">{tr("Stima automatica (dalla difficoltà della richiesta)")}</option>
-              {modelProps.preferred.map((rung) => (
-                <option key={rung} value={rung}>
-                  {rung.replace(/^@[^/]+\//, "").replace("+think", " · ragiona")}
-                </option>
-              ))}
-            </select>
+            <Select value={draft.auto_start || "auto"} onValueChange={(v) => v && update({ auto_start: v === "auto" ? "" : String(v) })}>
+              <SelectTrigger id="a-auto-start" className="w-full">
+                <SelectValue>{draft.auto_start ? rungName(draft.auto_start) : tr("Stima automatica (dalla difficoltà della richiesta)")}</SelectValue>
+              </SelectTrigger>
+              <SelectContent className="max-h-[70vh]">
+                <SelectItem value="auto">{tr("Stima automatica (dalla difficoltà della richiesta)")}</SelectItem>
+                {modelProps.preferred.map((rung) => (
+                  <SelectItem key={rung} value={rung}>
+                    {rungName(rung)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="mt-1 text-xs text-muted-foreground">{tr("Da quale gradino della scala Auto parte questo agente; se serve, sale ancora.")}</p>
           </Field>
         ) : null}
@@ -390,20 +401,23 @@ export function CoordinatorDialog({
         />
         <label className="mt-2 flex flex-col gap-1 text-sm">
           <span className="text-xs font-medium text-muted-foreground">{tr("Modello della revisione")}</span>
-          <select
-            aria-label={tr("Modello della revisione")}
-            className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-            value={review}
-            onChange={(e) => setReview(e.target.value)}
-          >
-            <option value="auto-diverso">{tr("Diverso dall'autore, se privacy, capacità e budget lo permettono")}</option>
-            <option value="agent">{tr("Quello dell'agente che rivede")}</option>
-            {modelProps.models.map((m) => (
-              <option key={m.name} value={m.name}>
-                {m.name}
-              </option>
-            ))}
-          </select>
+          <Select value={review} onValueChange={(v) => v && setReview(String(v))}>
+            <SelectTrigger className="w-full" aria-label={tr("Modello della revisione")}>
+              <SelectValue>{REVIEWERS[review] ? tr(REVIEWERS[review]) : review}</SelectValue>
+            </SelectTrigger>
+            <SelectContent className="max-h-[70vh]">
+              {Object.entries(REVIEWERS).map(([key, text]) => (
+                <SelectItem key={key} value={key}>
+                  {tr(text)}
+                </SelectItem>
+              ))}
+              {modelProps.models.map((m) => (
+                <SelectItem key={m.name} value={m.name}>
+                  {m.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <span className="text-xs text-muted-foreground">{tr("Il revisore non legge il racconto dell'autore: obiettivo, criteri, consegna, diff e comandi eseguiti. L'esito lo decidono le prove.")}</span>
         </label>
         <DialogFooter>

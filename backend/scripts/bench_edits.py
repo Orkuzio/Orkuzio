@@ -198,10 +198,13 @@ async def new_session() -> tuple[async_sessionmaker[AsyncSession], object]:
     return async_sessionmaker(engine, expire_on_commit=False), engine
 
 
-async def run_task(provider: OllamaProvider, model: str, think: bool | None, task: Task) -> Outcome:
+async def run_task(
+    provider: OllamaProvider, model: str, think: bool | None, task: Task,
+    fixture: Path = FIXTURE, max_steps: int = MAX_STEPS,
+) -> Outcome:  # fmt: skip
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp) / "edit-bench"
-        shutil.copytree(FIXTURE, root)
+        root = Path(tmp) / fixture.name
+        shutil.copytree(fixture, root)
         maker, engine = await new_session()
         start = time.perf_counter()
         steps = edit_calls = edit_errors = tokens_out = 0
@@ -209,7 +212,7 @@ async def run_task(provider: OllamaProvider, model: str, think: bool | None, tas
         overlay: dict[str, str] = {}
         try:
             async with maker() as session:
-                workspace = Workspace(id=uuid.uuid4(), name="edit-bench", root_path=str(root))
+                workspace = Workspace(id=uuid.uuid4(), name=fixture.name, root_path=str(root))
                 session.add(workspace)
                 await session.commit()
                 system = system_prompt(workspace, files.project_summary(root))
@@ -219,7 +222,7 @@ async def run_task(provider: OllamaProvider, model: str, think: bool | None, tas
                 messages = [ChatMessage("system", system), ChatMessage("user", prompt)]
                 tools = [t.schema() for t in WORKSPACE_TOOLS if t.name in TOOLS]
                 ctx = ToolContext(workspace, session, None, overlay)
-                while steps < MAX_STEPS:
+                while steps < max_steps:
                     steps += 1
                     text: list[str] = []
                     calls: list[ToolCall] = []
@@ -264,7 +267,7 @@ async def run_task(provider: OllamaProvider, model: str, think: bool | None, tas
             await engine.dispose()  # type: ignore[attr-defined]
         # Le proposte stanno nell'overlay (file → contenuto dopo le modifiche, nell'ordine).
         final = {
-            p.relative_to(root).as_posix(): p.read_text()
+            p.relative_to(root).as_posix(): p.read_text(errors="replace")
             for p in root.rglob("*") if p.is_file()
         }  # fmt: skip
         final.update(overlay)
@@ -280,15 +283,20 @@ async def run_task(provider: OllamaProvider, model: str, think: bool | None, tas
                        time.perf_counter() - start, tokens_out, lint, error)  # fmt: skip
 
 
-async def run_model(provider: OllamaProvider, label: str, tasks: list[Task]) -> ModelReport:
-    model, _, flag = label.partition("+")
-    think = True if flag == "think" else (False if "qwen3" in model.lower() else None)
-    report = ModelReport(label)
-    try:  # a vuoto: carica il modello senza contare il caricamento
+async def warm_up(provider: OllamaProvider, model: str, think: bool | None) -> None:
+    """A vuoto: carica il modello senza contare il caricamento."""
+    try:
         async for _ in provider.chat_stream(model, [ChatMessage("user", "ok")], think=think):
             pass
     except ProviderError as exc:
         print(f"  non parte: {exc}", flush=True)
+
+
+async def run_model(provider: OllamaProvider, label: str, tasks: list[Task]) -> ModelReport:
+    model, _, flag = label.partition("+")
+    think = True if flag == "think" else (False if "qwen3" in model.lower() else None)
+    report = ModelReport(label)
+    await warm_up(provider, model, think)
     for task in tasks:
         outcome = await run_task(provider, model, think, task)
         report.outcomes.append(outcome)

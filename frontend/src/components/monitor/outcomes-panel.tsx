@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { shortName } from "@/components/chat/image-controls";
 import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
 import { formatUsd, type ModelOutcomes, monitorApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
@@ -61,16 +62,18 @@ export function OutcomesPanel() {
     <section aria-label={tr("Chi riesce a scrivere codice")} className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-semibold text-muted-foreground">{tr("Chi riesce a scrivere codice")}</h2>
-        <select
-          className="ml-auto h-7 rounded-md border border-border bg-background px-2 text-xs"
-          value={days}
-          onChange={(e) => setDays(Number(e.target.value))}
-          aria-label={tr("Periodo degli esiti")}
-        >
-          <option value={7}>{tr("7 giorni")}</option>
-          <option value={30}>{tr("30 giorni")}</option>
-          <option value={90}>{tr("90 giorni")}</option>
-        </select>
+        <Choice
+          size="sm"
+          className="ml-auto"
+          label={tr("Periodo degli esiti")}
+          value={String(days)}
+          options={[
+            { value: "7", label: tr("7 giorni") },
+            { value: "30", label: tr("30 giorni") },
+            { value: "90", label: tr("90 giorni") },
+          ]}
+          onChange={(d) => setDays(Number(d))}
+        />
       </div>
 
       {excluded.length ? (

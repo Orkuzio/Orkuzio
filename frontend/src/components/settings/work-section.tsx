@@ -4,6 +4,7 @@ import { Box, Globe } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
 import { Input } from "@/components/ui/input";
 import { type CommandSettings, type WebSettings, workApi } from "@/lib/api";
 import { tr } from "@/i18n";
@@ -132,18 +133,12 @@ export function WorkSection() {
         <div className="flex flex-col gap-1.5">
           <span className="flex items-center gap-1.5 font-medium">
             <Globe className="size-3.5" />{" "}{tr("Ricerca web (agenti Research)")}</span>
-          <select
-            className="h-8 rounded-md border border-border bg-background px-2"
+          <Choice
+            label={tr("Servizio di ricerca")}
             value={webDraft.provider}
-            onChange={(e) => setWebDraft({ ...webDraft, provider: e.target.value as WebSettings["provider"] })}
-            aria-label={tr("Servizio di ricerca")}
-          >
-            {PROVIDERS.map(([p, label]) => (
-              <option key={p} value={p}>
-                {label}
-              </option>
-            ))}
-          </select>
+            options={PROVIDERS.map(([value, label]) => ({ value, label }))}
+            onChange={(provider) => setWebDraft({ ...webDraft, provider })}
+          />
           <p className="text-xs text-muted-foreground">{provider?.[2]}</p>
           {webDraft.provider === "searxng" ? (
             <Input placeholder="http://127.0.0.1:8888" value={webDraft.url} onChange={(e) => setWebDraft({ ...webDraft, url: e.target.value })} />

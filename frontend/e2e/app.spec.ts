@@ -269,7 +269,8 @@ test("primo avvio: la guida si apre da sola, trova Ollama, scarica solo con un c
   await expect(page.getByRole("button", { name: "Scarica bge-m3:latest" })).toBeVisible();
   expect(pulled).toBe("");
   await page.getByRole("button", { name: "Scarica qwen3:8b" }).click();
-  await page.getByLabel("Modello da cui partire").selectOption("@ollama/qwen3:8b");
+  await page.getByRole("combobox", { name: "Modello da cui partire" }).click();
+  await page.getByRole("option", { name: "qwen3:8b" }).click();
   await page.getByRole("button", { name: "Aggiungi un servizio cloud" }).click();
   await expect(page.getByRole("dialog").getByLabel("Base URL")).toHaveValue("https://openrouter.ai/api/v1");
   await page.keyboard.press("Escape");
@@ -354,20 +355,20 @@ test("specialisti: pagina nelle impostazioni con i predefiniti e le loro skill",
 
 test("chat: lo specialista si sceglie dall'header", async ({ page }) => {
   await page.goto("/");
-  const picker = page.getByRole("button", { name: "Specialista" });
+  const picker = page.getByRole("combobox", { name: "Specialista", exact: true });
   await expect(picker).toBeVisible();
+  // Stesso stile della tendina accanto.
+  const look = (el: Element) => {
+    const { height, borderRadius, backgroundColor, borderColor } = getComputedStyle(el);
+    return { height, borderRadius, backgroundColor, borderColor };
+  };
+  expect(await picker.evaluate(look)).toEqual(await page.getByRole("combobox", { name: "Sorgente del modello" }).evaluate(look));
   await picker.click();
-  const menu = page.getByRole("menu", { name: "Scegli lo specialista" });
-  await expect(menu.getByRole("menuitemradio", { name: /Automatico/ })).toHaveAttribute("aria-checked", "true");
-  // Pulsanti interi: il nome e gli stack si leggono senza tagli.
-  const angular = menu.getByRole("menuitemradio", { name: /Angular/ });
-  await expect(angular).toBeVisible();
-  const [box, text] = [await angular.boundingBox(), await angular.locator("span.break-words").first().boundingBox()];
-  expect(text!.x + text!.width).toBeLessThanOrEqual(box!.x + box!.width);
-  await angular.click();
+  await expect(page.getByRole("option", { name: /Automatico/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("option", { name: /^Angular/ }).click();
   await expect(picker).toContainText("Angular");
   await picker.click();
-  await menu.getByRole("menuitemradio", { name: /Automatico/ }).click();
+  await page.getByRole("option", { name: /Automatico/ }).click();
   await expect(picker).toContainText("auto");
 });
 
@@ -418,9 +419,9 @@ test("tavolo e routine: piano da approvare e routine che partono da un commit (s
   await page.getByRole("button", { name: "Nuova routine" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("combobox", { name: "Chi esegue la routine" })).toBeVisible();
-  const when = dialog.locator("select").first();
-  await expect(when.locator("option", { hasText: "A ogni nuovo commit" })).toHaveCount(1);
-  await when.selectOption("changes");
+  await dialog.getByRole("combobox", { name: "Quando" }).click();
+  await expect(page.getByRole("option", { name: "A ogni nuovo commit" })).toHaveCount(1);
+  await page.getByRole("option", { name: "Quando cambiano i file" }).click();
   await expect(dialog.getByText("Parte 10 minuti dopo l'ultima modifica.")).toBeVisible();
   await page.keyboard.press("Escape");
 });
@@ -551,20 +552,34 @@ test("tavolo: il modello della revisione si sceglie nel dialogo del coordinatore
   const dialog = page.getByRole("dialog");
   const select = dialog.getByRole("combobox", { name: "Modello della revisione" });
   await expect(select).toBeVisible();
-  await expect(select).toHaveValue(teams[0].review_model ?? "auto-diverso");
-  await expect(select.locator("option", { hasText: "Diverso dall'autore" })).toHaveCount(1);
+  const review = teams[0].review_model ?? "auto-diverso";
+  await expect(select).toContainText(review === "auto-diverso" ? "Diverso dall'autore" : review === "agent" ? "Quello dell'agente" : review);
+  await select.click();
+  await expect(page.getByRole("option", { name: /Diverso dall'autore/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await expect(dialog.getByText(/non legge il racconto dell.autore/)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+});
+
+test("chat: la priorità di un'attività si sceglie senza chiudere il riquadro (senza salvare)", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("main header button").last().click();
+  const priority = page.getByRole("combobox").filter({ hasText: "Normale" }).last();
+  await priority.click();
+  await page.getByRole("option", { name: "Alta" }).click();
+  await expect(page.getByPlaceholder("Nuova attività…")).toBeVisible();
+  await expect(page.getByRole("combobox").filter({ hasText: "Alta" }).last()).toBeVisible();
 });
 
 test("memoria: un ricordo nuovo si classifica globale o no (senza salvare)", async ({ page }) => {
   await page.goto("/memory");
   await page.getByRole("button", { name: "Aggiungi un ricordo" }).click();
   const scope = page.getByRole("combobox", { name: "Ambito" });
-  await expect(scope.locator("option", { hasText: "Globale: vale ovunque" })).toHaveCount(1);
-  await expect(scope.locator("option", { hasText: "Solo fuori dai workspace" })).toHaveCount(1);
-  await expect(scope).toHaveValue("__global__"); // come prima, ma per scelta esplicita
+  await expect(scope).toContainText("Globale: vale ovunque"); // come prima, ma per scelta esplicita
+  await scope.click();
+  await page.getByRole("option", { name: "Solo fuori dai workspace" }).click(); // valore vuoto: è una voce come le altre
+  await expect(scope).toContainText("Solo fuori dai workspace");
   await page.getByRole("button", { name: "Annulla" }).click();
 });
 

@@ -3,6 +3,7 @@
 import { ListTodo, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { Choice } from "@/components/ui/choice";
 import { Input } from "@/components/ui/input";
 import { type TaskPriority, type WorkTask, workApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -19,18 +20,7 @@ function PrioritySelect({ value, label, onChange }: { value: TaskPriority; label
   return (
     <span className="flex items-center gap-1.5">
       <span aria-hidden className={cn("size-2 shrink-0 rounded-full", PRIORITIES.find((p) => p.value === value)?.dot)} />
-      <select
-        className="h-7 rounded-md border border-border bg-background px-1.5 text-xs"
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value as TaskPriority)}
-      >
-        {PRIORITIES.map((p) => (
-          <option key={p.value} value={p.value}>
-            {p.label}
-          </option>
-        ))}
-      </select>
+      <Choice size="sm" label={label} value={value} options={PRIORITIES} onChange={onChange} />
     </span>
   );
 }

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, cachedSpecialists, type ContextDocument, projectApi, type ProjectInfo, type Specialist } from "@/lib/api";
 import { tr } from "@/i18n";
 
@@ -44,6 +45,13 @@ export function ProjectDialog({
   }, [open, workspaceId]);
 
   const suggested = specialists.find((s) => s.slug === info?.suggested_specialist);
+  const automatic = `${tr("Automatico")} ${
+    suggested
+      ? tr("(dallo stack: {0})", suggested.name)
+      : info?.candidates.length
+        ? tr("(stack misto: {0} — sceglie la richiesta, o chiede)", info.candidates.join(", "))
+        : tr("(nessuno adatto allo stack)")
+  }`;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -62,19 +70,19 @@ export function ProjectDialog({
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground">{tr("Specialista predefinito per le chat")}</span>
-              <select className="h-9 rounded-md border border-input bg-transparent px-2" value={specialist} onChange={(e) => setSpecialist(e.target.value)}>
-                <option value="">{tr("Automatico")}{suggested
-                    ? (" " + tr("(dallo stack: {0})", suggested.name))
-                    : info.candidates.length
-                      ? (" " + tr("(stack misto: {0} — sceglie la richiesta, o chiede)", info.candidates.join(", ")))
-                      : (" " + tr("(nessuno adatto allo stack)"))}
-                </option>
-                {specialists.map((s) => (
-                  <option key={s.slug} value={s.slug}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+              <Select value={specialist || "auto"} onValueChange={(v) => v && setSpecialist(v === "auto" ? "" : String(v))}>
+                <SelectTrigger className="w-full" aria-label={tr("Specialista predefinito per le chat")}>
+                  <SelectValue>{specialist ? (specialists.find((s) => s.slug === specialist)?.name ?? specialist) : automatic}</SelectValue>
+                </SelectTrigger>
+                <SelectContent className="max-h-[70vh]">
+                  <SelectItem value="auto">{automatic}</SelectItem>
+                  {specialists.map((s) => (
+                    <SelectItem key={s.slug} value={s.slug}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground">{tr("Convenzioni del progetto (sempre nel contesto)")}</span>

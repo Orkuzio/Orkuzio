@@ -67,7 +67,7 @@ Details in [desktop/README.md](desktop/README.md).
 | [Runtime map](docs/RUNTIME_MAP.md) | How an agent runs, from the request to the answer |
 | [Changelog](CHANGELOG.md) | What changes in each version |
 | [Roadmap](ROADMAP.md) | What is planned |
-| Benchmarks | Local models at [calling tools](docs/BENCHMARK_TOOLS.md) and [editing code](docs/BENCHMARK_EDITS.md), [specialists](docs/BENCHMARK_SPECIALISTS.md), [the work table](docs/BENCHMARK_TEAM.md) |
+| Benchmarks | Local models at [calling tools](docs/BENCHMARK_TOOLS.md) and [editing code](docs/BENCHMARK_EDITS.md), [specialists](docs/BENCHMARK_SPECIALISTS.md), [the work table](docs/BENCHMARK_TEAM.md), [a real project](docs/BENCHMARK_REAL.md) |
 
 ## Working on the code
 

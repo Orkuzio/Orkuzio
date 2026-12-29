@@ -20,7 +20,9 @@ from app.services.proposals import (
     replace_once,
     revert_proposals,
     sha256_text,
+    with_real_newlines,
     withdraw_last,
+    without_diff_marks,
 )
 from app.tools.workspace_tools import registry
 from app.workspace.sandbox import WorkspacePathError
@@ -672,3 +674,158 @@ def test_the_model_sees_the_file_after_its_change() -> None:
     assert "    3  d" in _after_edit(before, "a\nb\nd\ne\nf\n")  # riga tolta
     long = _after_edit("a\n", "a\n" + "x\n" * 200)
     assert len(long.splitlines()) == SHOWN_LINES + 2 and "altre 161 righe" in long
+
+
+LADDER = """def allowed(ladder, excluded):
+    \"\"\"La scala senza gli esclusi.\"\"\"
+    return [r for r in ladder if r.model not in excluded]
+"""
+
+
+async def test_plus_signs_copied_from_a_diff_do_not_end_up_in_the_file(
+    sessionmaker: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    """Visto dal vivo (gpt-oss:20b): correzione giusta, rovinata dai «+» e dal rientro perso."""
+    (tmp_path / "policy.py").write_text(LADDER)
+    ws = Workspace(name="t", root_path=str(tmp_path))
+    async with sessionmaker() as session:
+        session.add(ws)
+        await session.flush()
+        proposal = await propose_edit(
+            session, ws, None, "policy.py",
+            "return [r for r in ladder if r.model not in excluded]",
+            "# Se non resta nessuno vale la scala intera\n"
+            "+left = [r for r in ladder if r.model not in excluded]\n+return left or ladder",
+            lines=(3, 3),
+        )  # fmt: skip
+    assert proposal.new_content == LADDER.replace(
+        "    return [r for r in ladder if r.model not in excluded]",
+        "    # Se non resta nessuno vale la scala intera\n"
+        "    left = [r for r in ladder if r.model not in excluded]\n    return left or ladder",
+    )
+
+
+def test_a_whole_diff_in_new_text_keeps_only_the_new_lines() -> None:
+    clean = without_diff_marks
+    assert clean("a.py", "x = 1\ny = 2\n", "-x = 1\n+x = 3\ny = 2") == "x = 3\ny = 2"
+    assert clean("a.py", "    x = 1\n", "+    x = 3") == "    x = 3"
+
+
+def test_plus_signs_that_belong_to_the_text_stay() -> None:
+    clean = without_diff_marks
+    assert clean("a.js", "const a = b;\n", "const a = b\n+ c;") == "const a = b\n+ c;"
+    assert clean("a.md", "Elenco\n", "+uno\n+due") == "+uno\n+due"
+    assert clean("a.py", 'T = """\n+uno\n"""\n', "+due") == "+due"  # il file ne ha già
+    assert clean("a.py", "x = 1\n", "- x = 1") == "- x = 1"  # senza «+» non è un diff
+
+
+LEVEL = """def level(task):
+    left = days(task)
+    if left < 0:
+        return 0
+    if left <= SOON_DAYS:
+        return min(base, max(1, base - 1))
+    return base
+
+
+def label(task):
+    return ""
+"""
+
+
+def test_replace_lines_with_a_short_range_does_not_leave_lines_twice() -> None:
+    old = "\n".join(LEVEL.split("\n")[2:7])
+    new = old.replace("< 0", "<= 0", 1)
+    expected = LEVEL.replace("left < 0", "left <= 0")
+    # old_text è il blocco intero: vale quello, anche se end_line si ferma prima.
+    assert replace_lines(LEVEL, old, new, 3, 5) == expected
+    # Solo la prima riga: non si indovina, si dice qual è la riga giusta.
+    with pytest.raises(ProposalError, match="end_line=7"):
+        replace_lines(LEVEL, "    if left < 0:", new, 3, 5)
+    assert replace_lines(LEVEL, "    if left < 0:", new, 3, 7) == expected
+
+
+def test_replace_lines_accepts_short_or_already_repeated_lines_after_the_range() -> None:
+    js = "f(() => {\n  a();\n});\ng(() => {\n  b();\n});\n"
+    assert "c();\n});" in replace_lines(js, "  a();", "  a();\n});\nh(() => {\n  c();\n});", 2, 2)
+    twice = "same_long_line_here()\nsame_long_line_here()\n"
+    changed = replace_lines(twice, "same_long_line_here()", "first()\nsame_long_line_here()", 1, 1)
+    assert changed == "first()\n" + twice
+
+
+@pytest.mark.parametrize(
+    ("new", "expected"),
+    [
+        ("if x:\n    go()", "    if x:\n        go()\n"),  # tutto senza il rientro
+        ("if x:\n        go()", "    if x:\n        go()\n"),  # solo la prima riga
+        ("a = 1\nb = 2", "    a = 1\n    b = 2\n"),
+        ("a = 1\n    b = 2", "    a = 1\n    b = 2\n"),
+        ("    a = 1", "    a = 1\n"),  # già giusto
+    ],
+)
+def test_replace_lines_restores_the_indent_lost_with_the_first_line(
+    new: str, expected: str
+) -> None:
+    source = "def f():\n    old()\n"
+    assert replace_lines(source, "old()", new, 2, 2) == "def f():\n" + expected
+
+
+def test_line_breaks_written_as_text_become_real_ones() -> None:
+    old = "\n".join(LEVEL.split("\n")[2:7])
+    new = old.replace("< 0", "<= 0", 1)
+    expected = LEVEL.replace("left < 0", "left <= 0")
+    fixed = with_real_newlines(LEVEL, old.replace("\n", "\\n"), new.replace("\n", "\\n"))
+    assert fixed == (old, new)
+    assert replace_once(LEVEL, *fixed) == expected
+    assert replace_lines(LEVEL, *fixed, 3, 7) == expected
+    # new_text con gli a capo giusti: si corregge solo old_text.
+    assert with_real_newlines(LEVEL, old.replace("\n", "\\n"), new) == (old, new)
+
+
+def test_line_breaks_inside_strings_survive() -> None:
+    source = 'def f(x):\n    y = "\\n".join(x)\n    return y\n'
+    old, new = source.rstrip("\n"), source.rstrip("\n").replace("return y", "return y.strip()")
+
+    def escaped(text: str) -> str:
+        return text.replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')
+
+    assert with_real_newlines(source, escaped(old), escaped(new)) == (old, new)
+    # Il «\\n» della stringa non si distingue dagli a capo: meglio il rifiuto di un file rotto.
+    plain = "def f(x):\\n    return x"
+    unsure = 'def f(x):\\n    return "\\n".join(x)'
+    file = "def f(x):\n    return x\n"
+    assert with_real_newlines(file, plain, unsure) == (plain, unsure)
+
+
+def test_a_backslash_n_that_belongs_to_the_file_stays() -> None:
+    source = 'print("a\\nb")\n'
+    same = ('print("a\\nb")', 'print("a\\nc")')
+    assert with_real_newlines(source, *same) == same
+    missing = ("uno\\ndue", "tre")
+    assert with_real_newlines(source, *missing) == missing
+
+
+async def test_an_edit_with_line_breaks_written_as_text_is_accepted(
+    sessionmaker: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    (tmp_path / "a.py").write_text(LEVEL)
+    async with sessionmaker() as session:
+        workspace = Workspace(name="t", root_path=str(tmp_path))
+        session.add(workspace)
+        await session.flush()
+        proposal = await propose_edit(
+            session, workspace, None, "a.py",
+            "    if left < 0:\\n        return 0", "    if left <= 0:\\n        return 0",
+        )  # fmt: skip
+    assert proposal.new_content == LEVEL.replace("left < 0", "left <= 0")
+
+
+def test_replace_lines_removes_the_extra_indent_of_a_whole_block() -> None:
+    """Visto dal vivo: blocco giusto, ma otto spazi più a destra del file."""
+    old = "\n".join(LEVEL.split("\n")[2:7])
+    wide = "\n".join(" " * 8 + line for line in old.split("\n"))
+    changed = replace_lines(LEVEL, wide, wide.replace("< 0", "<= 0", 1), 3, 7)
+    assert changed == LEVEL.replace("left < 0", "left <= 0")
+    # Solo la prima riga è fuori posto: non si spostano le altre.
+    mixed = "        a = 1\n    b = 2"
+    assert replace_lines("    old()\n", "        old()", mixed, 1, 1) == mixed + "\n"

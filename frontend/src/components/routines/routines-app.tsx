@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
 import { useConfirm } from "@/components/ui/confirm";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -232,7 +233,6 @@ function RoutineDialog({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const set = (patch: Partial<RoutineIn>) => setBody((b) => ({ ...b, ...patch }));
-  const field = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -266,13 +266,19 @@ function RoutineDialog({
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground">{tr("Quando")}</span>
-              <select className={field} value={body.schedule} onChange={(e) => set({ schedule: e.target.value as RoutineIn["schedule"] })}>
-                <option value="weekdays">{tr("Dal lunedì al venerdì")}</option>
-                <option value="daily">{tr("Ogni giorno")}</option>
-                <option value="hourly">{tr("Ogni N ore")}</option>
-                <option value="commit">{tr("A ogni nuovo commit")}</option>
-                <option value="changes">{tr("Quando cambiano i file")}</option>
-              </select>
+              <Choice
+                label={tr("Quando")}
+                className="w-full"
+                value={body.schedule}
+                options={[
+                  { value: "weekdays", label: tr("Dal lunedì al venerdì") },
+                  { value: "daily", label: tr("Ogni giorno") },
+                  { value: "hourly", label: tr("Ogni N ore") },
+                  { value: "commit", label: tr("A ogni nuovo commit") },
+                  { value: "changes", label: tr("Quando cambiano i file") },
+                ]}
+                onChange={(schedule) => set({ schedule })}
+              />
             </label>
             {body.schedule === "commit" || body.schedule === "changes" ? (
               <p className="self-end pb-2 text-xs text-muted-foreground">{tr("Serve un workspace con git.")}{" "}
@@ -292,20 +298,19 @@ function RoutineDialog({
           </div>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">{tr("Chi la esegue")}</span>
-            <select
-              className={field}
-              aria-label={tr("Chi esegue la routine")}
+            <Choice
+              label={tr("Chi esegue la routine")}
+              className="w-full"
               value={body.team_id ?? ""}
-              onChange={(e) => {
-                const team = teams.find((t) => t.id === e.target.value);
+              options={[
+                { value: "", label: tr("Un agente, come una chat") },
+                ...teams.map((t) => ({ value: t.id, label: `${tr("Il tavolo «")}${t.name}${tr("»: piano, agenti, revisione")}` })),
+              ]}
+              onChange={(id) => {
+                const team = teams.find((t) => t.id === id);
                 set({ team_id: team?.id ?? null, ...(team ? { workspace_id: team.workspace_id } : {}) });
               }}
-            >
-              <option value="">{tr("Un agente, come una chat")}</option>
-              {teams.map((t) => (
-                <option key={t.id} value={t.id}>{tr("Il tavolo «")}{t.name}{tr("»: piano, agenti, revisione")}</option>
-              ))}
-            </select>
+            />
             {body.team_id ? (
               <span className="text-xs text-muted-foreground">{tr("Lavora sul workspace del tavolo, con i suoi agenti e modelli. Nessuno è davanti allo schermo: il cloud resta spento (salvo il budget del giorno) e ciò che va confermato non parte.")}</span>
             ) : null}
@@ -314,15 +319,16 @@ function RoutineDialog({
           <>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">Workspace</span>
-            <select className={field} value={body.workspace_id ?? ""} onChange={(e) => set({ workspace_id: e.target.value || null })}>
-              <option value="">{tr("Nessuno (senza file del progetto)")}</option>
-              {workspaces.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                  {w.privacy_policy === "local_only" ? (" " + tr("· solo locale")) : ""}
-                </option>
-              ))}
-            </select>
+            <Choice
+              label="Workspace"
+              className="w-full"
+              value={body.workspace_id ?? ""}
+              options={[
+                { value: "", label: tr("Nessuno (senza file del progetto)") },
+                ...workspaces.map((w) => ({ value: w.id, label: w.name, hint: w.privacy_policy === "local_only" ? tr("· solo locale") : undefined })),
+              ]}
+              onChange={(id) => set({ workspace_id: id || null })}
+            />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">{tr("Modello")}</span>

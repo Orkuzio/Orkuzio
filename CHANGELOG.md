@@ -2,6 +2,13 @@
 
 What changes for people who use ORKUZIO. Each version published on GitHub takes its notes from here.
 
+## 0.4.1
+
+- Local models get more edits right: ORKUZIO restores the indentation and line breaks they lose, removes
+  the `+` signs copied from a diff and no longer leaves duplicated lines.
+- All drop-down menus now have the same look, in the chat, the settings and the work table.
+- New benchmark of local models on a real project, with advice on which one to use.
+
 ## 0.4.0
 
 - Updates from inside the app: ORKUZIO tells you when a new version is out, shows what changed and

@@ -4,6 +4,7 @@ import { LoaderCircle, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Choice } from "@/components/ui/choice";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Hint } from "@/components/ui/hint";
 import { Textarea } from "@/components/ui/textarea";
@@ -86,20 +87,19 @@ export function DelegateButton({
           >
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground">{tr("Tavolo")}</span>
-              <select
-                aria-label={tr("Tavolo")}
-                className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+              <Choice
+                label={tr("Tavolo")}
+                className="w-full"
                 value={teamId}
-                onChange={(e) => setTeamId(e.target.value)}
-              >
-                <option value={AUTO}>
-                  {teams.length ? tr("Il primo del {0} ({1})", workspaceId ? "workspace" : tr("senza workspace"), teams[0].name) : tr("Un tavolo nuovo con gli agenti predefiniti")}
-                </option>
-                {teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {trServer(t.name)} · {t.agents.length}{" "}{tr("agenti")}</option>
-                ))}
-              </select>
+                options={[
+                  {
+                    value: AUTO,
+                    label: teams.length ? tr("Il primo del {0} ({1})", workspaceId ? "workspace" : tr("senza workspace"), teams[0].name) : tr("Un tavolo nuovo con gli agenti predefiniti"),
+                  },
+                  ...teams.map((t) => ({ value: t.id, label: trServer(t.name), hint: `${t.agents.length} ${tr("agenti")}` })),
+                ]}
+                onChange={setTeamId}
+              />
               {workspaceId ? (
                 <span className="text-xs text-muted-foreground">{tr("Solo i tavoli di questo workspace: la chat non passa a un altro progetto.")}</span>
               ) : null}
