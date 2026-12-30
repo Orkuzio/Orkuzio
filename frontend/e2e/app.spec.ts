@@ -736,6 +736,19 @@ test("provider: Groq e gli altri cloud pronti, con l'endpoint dei modelli (senza
   await page.keyboard.press("Escape");
 });
 
+test("modalità Auto: il motivo di un salto temporaneo non propone di cambiare la scala", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("aiorch.sidebar.mode", "expert"));
+  const ladder = ["@ollama/qwen3:8b", "@ollama/gemma3:12b"];
+  const hint = "qwen3:8b è saltato fino alle 10:02: out of memory È temporaneo.";
+  await page.route("**/api/models/ladder-health", (route) => route.fulfill({
+    json: { healthy: false, changed: false, current: ladder, ladder, issues: [], hints: [hint] },
+  }));
+  await page.goto("/settings/auto");
+  const advice = page.getByRole("status", { name: "Scala Auto da migliorare" });
+  await expect(advice.getByText(hint)).toBeVisible();
+  await expect(advice.getByRole("button", { name: "Applica la proposta" })).toHaveCount(0);
+});
+
 test("modalità Auto: «Ottimizza» propone l'ordine della scala nella lista (senza salvare)", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("aiorch.sidebar.mode", "expert"));
   await page.goto("/settings/auto");

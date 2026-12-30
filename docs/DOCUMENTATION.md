@@ -587,7 +587,10 @@ system agents the table lacks (Ada, Leo, Max, Dario, Vera, Rita, Otto: `GET /tea
 description, a local model proposes name, personality and skills, specialist and permission to edit (`POST /teams/{id}/agents/generate`;
 nothing is saved until you press *Save*).
 
-**Cloud models in error** (`runtime/model_health.py`):
+**Models in error** (`runtime/model_health.py`):
+- In Auto, a local model that fails to load (including insufficient memory) is skipped for two minutes
+  when another rung is available. The same pause covers its `+think` entry. It never doubles, and you
+  can still select the model manually.
 - A remote model that fails for a reason that will not go away (plan without tools, payment, key, request too large for the plan, unknown
   model) is skipped for an hour. A finished daily quota counts here, even when it arrives as a 429.
 - For a temporary error (429, 503, timeout) it is skipped for 2 minutes, doubling with every new error within an hour, up to 30 minutes.
