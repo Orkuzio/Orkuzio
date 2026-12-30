@@ -7,7 +7,7 @@ import re
 import time
 import uuid
 from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from fastapi.sse import ServerSentEvent
@@ -159,7 +159,7 @@ def _tool_name(tool: dict[str, object]) -> str:
 
 
 def skipped_rung(prepared: PreparedChat, rung: Rung, rung_index: int, steps: int) -> Any:
-    """Il gradino in errore poco fa (piano, limite, servizio) si salta, tranne l'ultimo."""
+    """Il gradino in errore poco fa si salta, tranne l'ultimo."""
     if prepared.auto and rung_index + 1 < len(prepared.ladder) and steps == 0:
         return model_health.blocked(rung.model)
     return None
@@ -545,13 +545,16 @@ async def stream_reply(
             if steps_on_rung >= max_steps:
                 reason = f"raggiunto il limite di {max_steps} passi senza una risposta finale"
             elif skip is not None:
-                # In errore poco fa (piano, limite, servizio): non si riprova, si passa oltre.
                 reason = f"saltato, in errore poco fa: {skip.reason}"
             else:
                 if step:
                     yield ServerSentEvent(event="step", data={
                         "index": step, **({"speed": speed} if speed else {}),
                     })  # fmt: skip
+                elif rung_index and prepared.auto_start:
+                    # Conta come partenza il primo modello chiamato: ogni salto altrimenti
+                    # peserebbe come un altro insuccesso nelle statistiche dei 30 giorni.
+                    prepared = replace(prepared, auto_start=rung_key(rung))
                 step += 1
                 steps_on_rung += 1
                 parts, calls, usage, step_saved = [], [], None, False
@@ -739,6 +742,8 @@ async def stream_reply(
                 except ProviderError as exc:
                     if rung.remote:
                         model_health.record(rung.model, str(exc))
+                    elif prepared.auto:
+                        model_health.record_local_load(rung.model, str(exc))
                     if not prepared.auto:
                         raise
                     reason = f"errore del modello: {exc}"

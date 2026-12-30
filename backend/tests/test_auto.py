@@ -1,5 +1,6 @@
 import base64
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -8,6 +9,7 @@ from app.agents.auto import AutoOptions, EscalationMonitor, build_ladder, cloud_
 from app.config import Settings
 from app.llm.base import ModelInfo, TextDelta, Usage
 from app.llm.openai_compat import OpenAICompatProvider
+from app.runtime import model_health
 from tests.conftest import FakeProvider, parse_sse, tool_turn
 
 PNG = base64.b64decode(
@@ -92,7 +94,7 @@ async def test_auto_plain_chat_uses_first_rung_without_thinking(
 async def test_auto_escalates_locally_on_provider_error(
     client: httpx.AsyncClient, provider: FakeProvider
 ) -> None:
-    provider.fail_models = {"qwen3:8b": "out of memory"}
+    provider.fail_models = {"qwen3:8b": "Ollama 400: invalid prompt"}
     events = await _chat(client, model="auto", content="ciao")
     escalations = [d for n, d in events if n == "escalate"]
     # qwen3:8b fallisce sia senza che con ragionamento: si arriva a gemma3.
@@ -100,10 +102,56 @@ async def test_auto_escalates_locally_on_provider_error(
         "@ollama/qwen3:8b + ragionamento",
         "@ollama/gemma3:12b",
     ]
-    assert "out of memory" in escalations[0]["reason"]
+    assert "invalid prompt" in escalations[0]["reason"]
     assert events[-1][0] == "done" and events[-1][1]["model"] == "@ollama/gemma3:12b"
     assert [c["model"] for c in provider.calls] == ["qwen3:8b", "qwen3:8b", "gemma3:12b"]
     assert [c["think"] for c in provider.calls] == [False, True, None]
+
+
+async def test_auto_skips_a_local_model_that_failed_to_load(
+    client: httpx.AsyncClient, provider: FakeProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 1000
+    monkeypatch.setattr(model_health, "time", SimpleNamespace(time=lambda: now))
+    provider.fail_models = {"qwen3:8b": "Ollama 500: unable to load model: /private/blobs/abc"}
+    await _chat(client, model="auto", content="ciao")
+    # Il gradino con ragionamento caricherebbe lo stesso modello.
+    assert [c["model"] for c in provider.calls] == ["qwen3:8b", "gemma3:12b"]
+
+    provider.calls.clear()
+    provider.fail_models.clear()
+    now += 119
+    events = await _chat(client, model="auto", content="ciao")
+    assert [c["model"] for c in provider.calls] == ["gemma3:12b"]
+    assert any(n == "escalate" and "unable to load model" in d["reason"] for n, d in events)
+    hints = (await client.get("/models/ladder-health")).json()["hints"]
+    assert any("qwen3:8b è saltato" in h and "unable to load model" in h for h in hints)
+    assert "/private/" not in str(hints)
+    # Saltare il modello non deve aggiungere altri insuccessi alle statistiche dei 30 giorni.
+    stats = (await client.get("/settings/auto")).json()["stats"]
+    assert stats["@ollama/qwen3:8b"] == {"starts": 1, "successes": 0}
+    assert stats["@ollama/gemma3:12b"] == {"starts": 1, "successes": 1}
+
+    now += 1
+    await _chat(client, model="auto", content="ciao")
+    assert provider.calls[-1]["model"] == "qwen3:8b"
+    hints = (await client.get("/models/ladder-health")).json()["hints"]
+    assert not any("unable to load model" in h for h in hints)
+
+
+async def test_local_load_failure_still_allows_manual_retries_and_asks_before_cloud(
+    client: httpx.AsyncClient, provider: FakeProvider
+) -> None:
+    await client.put("/settings/auto", json={"ladder": ["qwen3:8b", "kimi:cloud"]})
+    provider.fail_models = {"qwen3:8b": "out of memory"}
+    await _chat(client, model="auto", content="ciao")
+    provider.fail_models.clear()
+    events = await _chat(client, model="auto", content="ciao")
+    assert events[-1][0] == "escalation_request" and "out of memory" in events[-1][1]["reason"]
+    assert [c["model"] for c in provider.calls] == ["qwen3:8b"]
+
+    manual = await _chat(client, model="qwen3:8b", content="ciao")
+    assert manual[-1][0] == "done" and manual[-1][1]["model"] == "@ollama/qwen3:8b"
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-"""Modelli cloud in errore: saltati per un'ora (piano, pagamento, troppo grande) o 2 minuti."""
+"""Modelli in errore: quando saltarli e per quanto tempo."""
 
 from app.runtime import model_health
 from app.services import model_library as lib
@@ -47,6 +47,23 @@ def test_blocked_models_appear_in_the_ladder_hints() -> None:
                             {"@openai/gemma"}, {"@openai/gemma": blocked})  # fmt: skip
     assert hints[0].startswith("gemma è saltato fino alle")
     assert "Controlla piano, pagamento o chiave" in hints[0]
+
+
+def test_local_load_failures_never_accumulate_cloud_penalties() -> None:
+    model = "@ollama/qwen3:8b"
+    now = 1000.0
+    for error in (
+        "Ollama 500: model requires more system memory (9 GiB) than is available (6 GiB)",
+        "CUDA error: out of memory",
+        "error loading model: invalid file",
+        "failed to load model",
+        "Ollama 500: model runner has unexpectedly stopped",
+    ):
+        blocked = model_health.record_local_load(model, error, now=now)
+        assert blocked is not None and not blocked.permanent and blocked.until == now + 120
+        now = blocked.until
+    assert model_health.record_local_load(model, "Ollama 503: timeout") is None
+    assert model_health.record_local_load(model, "Ollama 400: does not support tools") is None
 
 
 def test_correction_ladder_skips_blocked_models():

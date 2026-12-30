@@ -8,6 +8,8 @@ sei volte, «413 Request too large» e «429 rate limit» di Groq a ogni compito
   nuovo errore entro un'ora, fino a 30 minuti. Visto dal vivo (benchmark del 16 dicembre): Groq
   dava 429 e Gemini non rispondeva a ogni revisione, ciascuna qualche minuto dopo la precedente,
   e ogni volta si perdevano fino a 110 s prima di arrivare a un modello che rispondeva.
+- In locale si ricordano solo gli errori di caricamento, sempre per 2 minuti: la memoria della
+  GPU può liberarsi già alla richiesta successiva.
 In memoria: al riavvio dell'app si riprova tutto.
 """
 
@@ -31,6 +33,12 @@ PERMANENT = re.compile(
 )
 TRANSIENT = re.compile(
     r"\b429\b|rate limit|\b50[23]\b|overloaded|high demand|try again later|timeout", re.I
+)
+LOCAL_LOAD = re.compile(
+    r"\b(?:unable to load model|failed to load model|error loading model|model failed to load|"
+    r"model runner has unexpectedly stopped|llama runner process has terminated|"
+    r"model requires more (?:system )?memory|out of memory)\b",
+    re.I,
 )
 
 
@@ -68,6 +76,18 @@ def record(model: str, error: str, now: float | None = None) -> Blocked | None:
         _strikes[model] = (count, now)
         seconds = min(TRANSIENT_S * 2 ** (count - 1), TRANSIENT_MAX_S)
     blocked = Blocked(now + seconds, error.strip()[:300], kind)
+    _blocked[model] = blocked
+    return blocked
+
+
+def record_local_load(model: str, error: str, now: float | None = None) -> Blocked | None:
+    """Salto breve anche se l'errore si ripete, senza accumulare penalità come per il cloud."""
+    match = LOCAL_LOAD.search(error)
+    if match is None:
+        return None
+    now = time.time() if now is None else now
+    # Nei messaggi di Ollama dopo il motivo può esserci il percorso locale del modello.
+    blocked = Blocked(now + TRANSIENT_S, match.group(), False)
     _blocked[model] = blocked
     return blocked
 

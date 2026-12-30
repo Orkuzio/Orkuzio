@@ -2,6 +2,11 @@
 
 What changes for people who use ORKUZIO. Each version published on GitHub takes its notes from here.
 
+## Unreleased
+
+- When Ollama cannot load a local model, Auto skips it for two minutes if another model is available.
+  The chat and the Auto ladder show why.
+
 ## 0.4.2
 
 - The work table answers in the language of your request: plan, agents' answers and summary. Before, an
